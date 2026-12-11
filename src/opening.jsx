@@ -4,14 +4,14 @@ import { ArrowUpRight } from 'lucide-react';
 const key = 'langkah.opening.seen';
 const motionQuery = '(prefers-reduced-motion: reduce)';
 
-function initialOpening() {
-  if (window.matchMedia(motionQuery).matches) return 'reduced';
+function initialOpening(quiet) {
+  if (quiet || window.matchMedia(motionQuery).matches) return 'reduced';
   try { return sessionStorage.getItem(key) ? 'returning' : 'full'; }
   catch { return 'returning'; }
 }
 
-export function useOpening() {
-  const [opening, setOpening] = useState(initialOpening);
+export function useOpening(quiet) {
+  const [opening, setOpening] = useState(() => initialOpening(quiet));
   useLayoutEffect(() => {
     try { sessionStorage.setItem(key, '1'); } catch { /* The dashboard still works without session storage. */ }
   }, []);

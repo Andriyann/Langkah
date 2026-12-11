@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
   initialState, integer, isDone, money, project, streams, tracks, weekStart
@@ -8,13 +8,14 @@ import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
   Progress, ProgressRing, Select
 } from './ui';
+import { Badges, Tunas } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
 const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alokasi ke Impian' };
 const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
-function StepList({ items, date, edit, toggle, remove, showEmptyAction = true }) {
+function StepList({ items, date, edit, toggle, remove, startFocus, showEmptyAction = true }) {
   if (!items.length) return <Empty action={showEmptyAction ? () => edit('steps') : undefined} label="Buat langkah">{emptySteps}</Empty>;
   return <ul className="records">{items.map(step => <li className="record" key={step.id}>
     <label className="step-check">
@@ -26,6 +27,7 @@ function StepList({ items, date, edit, toggle, remove, showEmptyAction = true })
       </small></span>
     </label>
     <div className="record-actions">
+      <button className="button quiet small" aria-label={`Mulai fokus: ${step.name}`} onClick={() => startFocus(step)}><Play size={14}/>Mulai</button>
       <EditButton onClick={() => edit('steps', step)}/>
       <DeleteButton label={`Hapus ${step.name}`} onClick={() => remove('steps', step.id)}/>
     </div>
@@ -60,7 +62,7 @@ function Onboarding({ state, edit }) {
   </Card>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -104,9 +106,10 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
           <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
         </div>
       </div>
+      <Tunas variant="hero" {...tunas}/>
     </section>
     <div className="two-col daily-layout" data-opening-item="steps">
-      <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} showEmptyAction={false} {...{ date, edit, toggle, remove }}/></Card>
+      <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} showEmptyAction={false} {...{ date, edit, toggle, remove, startFocus }}/></Card>
       <Card className="today-week">
         <h2>7 hari terakhir</h2>
         <Calendar date={date} counts={counts} days={7}/>
@@ -216,14 +219,14 @@ function MicroStep({ edit }) {
   </Card>;
 }
 
-export function StepsPage({ state, date, counts, edit, toggle, remove }) {
+export function StepsPage({ state, date, counts, edit, toggle, remove, startFocus }) {
   const [filter, setFilter] = useState('');
   const filtered = state.steps.filter(step => !filter || step.track === filter);
   return <div className="page-stack">
     <Heading title="Langkah" action={() => edit('steps')}>Tambah langkah</Heading>
     <div className="two-col steps-layout"><Card><div className="card-heading"><h2>Rencana aksi</h2><Select label="Jalur aksi" options={[[ '', 'Semua jalur' ], ...tracks]} value={filter} onChange={event => setFilter(event.target.value)}/></div>
       {(filter ? [filter] : tracks).map(track => <div className="track" key={track}>
-        <h3>{track}</h3><StepList items={filtered.filter(step => step.track === track)} {...{ date, edit, toggle, remove }}/>
+        <h3>{track}</h3><StepList items={filtered.filter(step => step.track === track)} {...{ date, edit, toggle, remove, startFocus }}/>
       </div>)}
     </Card>
     <div className="page-stack"><MicroStep edit={edit}/>
@@ -366,7 +369,7 @@ export function LifePage({ state, edit, setSection }) {
   </div>;
 }
 
-export function ReflectionPage({ state, date, counts, financial, goal, edit }) {
+export function ReflectionPage({ state, date, counts, financial, goal, edit, badges, newlyUnlocked, acknowledgeBadge }) {
   const [search, setSearch] = useState('');
   const [month, setMonth] = useState('');
   const currentWeek = weekStart(date);
@@ -398,6 +401,7 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit }) {
       <Metric label="Masuk ke Brankas Impian" value={money(financial.allocated)}/>
       <Metric label="Selisih vs target bulanan" value={gap === null ? '—' : `${gap < 0 ? '−' : '+'}${money(Math.abs(gap))}`} good={gap !== null && gap >= 0}/>
     </div></div>
+    <Badges {...{ badges, newlyUnlocked, acknowledgeBadge }}/>
     <Card><div className="card-heading"><h2>Arsip pelajaran hidup</h2><button className="button quiet" onClick={() => edit('lessons')}><Plus size={16}/>Tambah pelajaran</button></div>
       <div className="inline-form"><Field label="Cari pelajaran"><div className="search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari kata kunci"/></div></Field>
         <Field label="Filter bulan" type="month" value={month} onChange={event => setMonth(event.target.value)}/>

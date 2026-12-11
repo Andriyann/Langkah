@@ -480,3 +480,77 @@ button[aria-pressed=true] svg { color: var(--good); }
 }
 .onboarding-step[data-complete=true] { background: var(--good-bg); color: var(--good); }
 .onboarding .button.onboarding-step { color: var(--text); }
+
+/* Tunas, fokus, dan pengaturan */
+.opening-hero { position: relative; padding-inline-end: calc(var(--today-hero-pad) + 76px); }
+.tunas { position: relative; color: var(--text); }
+.tunas-hero { position: absolute; right: var(--today-hero-pad); top: 50%; transform: translateY(-50%); }
+.tunas-sidebar { margin-bottom: var(--space-2); }
+.tunas-header { display: none; }
+.tunas .tunas-button {
+  display: grid; place-items: center; width: 48px; min-height: var(--tap-min);
+  border-radius: var(--radius-control); background: var(--soft);
+}
+.tunas-hero .tunas-button { width: 74px; height: 74px; border-radius: var(--radius-feature); background: rgb(255 255 255 / 10%); }
+.tunas-body { display: block; width: 36px; height: 36px; }
+.tunas-hero .tunas-body { width: 66px; height: 66px; animation: tunas-idle 4.5s var(--ease-standard) infinite; }
+.tunas-hero .tunas-eyes { transform-box: fill-box; transform-origin: center; animation: tunas-blink 11s linear infinite; }
+.tunas [data-tunas-react] { animation: tunas-react 360ms var(--ease-spring) both; }
+.tunas-tip {
+  position: absolute; z-index: 5; inset: calc(100% + var(--space-2)) 0 auto auto;
+  width: min(19rem, calc(100vw - 2rem));
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--panel);
+  box-shadow: var(--shadow-overlay); padding: var(--space-3);
+  animation: enter var(--motion-enter) var(--ease-enter) both;
+}
+.tunas-sidebar .tunas-tip { inset: auto auto calc(100% + var(--space-2)) 0; }
+.sidebar:has(.tunas-sidebar [aria-expanded=true]) { overflow: visible; }
+.tunas-tip-title, .tunas-tip-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.tunas-tip-title { justify-content: space-between; }
+.tunas-tip p, .opening-hero .tunas-tip p:not(.eyebrow) { color: var(--text); margin-block: var(--space-2) var(--space-3); }
+.tunas-reaction {
+  position: absolute; right: 0; top: calc(100% + 2px); width: max-content; max-width: min(75vw, 15rem);
+  background: var(--lime); color: var(--lime-text); border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2); font-size: var(--text-xs); box-shadow: var(--shadow-card);
+}
+.tunas-tip :focus-visible { outline-color: var(--focus-ring); }
+[data-opening=full] .tunas-hero { opacity: 0; animation: opening-fade 200ms var(--ease-out) 710ms both; }
+.today-hero-body { min-width: 0; }
+.badges-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: var(--space-2); }
+.badge-item { display: grid; align-content: start; gap: var(--space-1); background: var(--soft); color: var(--muted); border-radius: var(--radius-control); padding: var(--space-3); }
+.badge-item[data-unlocked=true] { color: var(--good); background: var(--good-bg); }
+.badge-item[data-newly-unlocked] { animation: tunas-react 360ms var(--ease-spring) both; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-2); min-height: var(--tap-min); cursor: pointer; }
+.setting-row strong, .setting-row small { display: block; }
+.setting-row + .setting-row { border-top: 1px solid var(--border); }
+.setting-row input { width: 20px; height: 20px; accent-color: var(--progress); flex: none; }
+.settings-save { margin-top: var(--space-3); }
+.focus-timer { display: grid; justify-items: center; gap: var(--space-4); text-align: center; padding-block: var(--space-3); }
+.focus-clock { width: min(100%, 180px); aspect-ratio: 1; display: grid; place-items: center; position: relative; }
+.focus-clock svg { position: absolute; inset: 0; width: 100%; fill: none; stroke-width: 8; }
+.focus-track { stroke: var(--soft); }
+.focus-fill { stroke: var(--progress); stroke-linecap: round; }
+.focus-clock strong { font-size: var(--text-xl); }
+.celebration { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+:root.quiet-motion {
+  --motion-feedback: 0ms; --motion-exit: 0ms; --motion-tab: 0ms;
+  --motion-enter: 0ms; --motion-progress: 0ms; --motion-offset: 0rem;
+}
+.document-hidden .tunas-body, .document-hidden .tunas-eyes { animation-play-state: paused; }
+.quiet-motion .tunas-body, .quiet-motion .tunas-eyes, .quiet-motion .badge-item, .quiet-motion .streak-flame,
+.quiet-motion .opening-ring line { animation: none; }
+@keyframes tunas-idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes tunas-blink { 0%, 89%, 93%, 100% { transform: scaleY(1); } 91% { transform: scaleY(.15); } }
+@keyframes tunas-react { 0%, 100% { transform: translateY(0) scale(1); } 42% { transform: translateY(-3px) scale(1.045); } }
+@media (max-width: 760px) {
+  .tunas-header { display: block; }
+  .tunas-sidebar { display: none; }
+  .opening-hero { padding-inline-end: calc(var(--today-hero-pad) + 54px); }
+  .tunas-hero .tunas-button { width: 52px; height: 52px; }
+  .tunas-hero .tunas-body { width: 49px; height: 49px; }
+  .record:has([aria-label^="Mulai fokus"]) { flex-wrap: wrap; }
+  .record:has([aria-label^="Mulai fokus"]) .record-actions { margin-inline-start: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tunas-body, .tunas-eyes, .badge-item { animation: none !important; }
+}

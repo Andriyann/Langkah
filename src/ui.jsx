@@ -27,7 +27,8 @@ export function Metric({ label, value, detail, good }) {
     <strong className={good ? 'good' : undefined}>{value}</strong>{detail && <small>{detail}</small>}
   </Card>;
 }
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => document.documentElement.classList.contains('quiet-motion')
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function AnimatedNumber({ value, format = money, opening, introOnly = false }) {
   const [shown, setShown] = useState(() => reduced() || (introOnly && opening !== 'full') ? value : 0);
@@ -137,6 +138,7 @@ export function Dialog({ config, close }) {
   function dismiss(afterClose) {
     if (closing.current) return;
     closing.current = true;
+    config.beforeClose?.();
     const finish = () => { ref.current.close(); close(); afterClose?.(); };
     const duration = motionDuration('--motion-exit');
     if (!duration) return finish();

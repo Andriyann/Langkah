@@ -1,21 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Footprints,
-  Ellipsis, House, LogOut, Moon, NotebookPen, ShieldCheck, Sun, Upload, Wallet } from 'lucide-react';
-import { activity, finances, formatDate, initialState, isDone, plan, readBackup, sampleData, today, uid } from './model';
+  Ellipsis, House, LogOut, NotebookPen, Settings, ShieldCheck, Upload, Wallet } from 'lucide-react';
+import { activity, consecutive, finances, formatDate, initialState, isDone, plan, readBackup, sampleData, today, uid } from './model';
 import { DreamsPage, FinancePage, LifePage, ReflectionPage, SimulationPage, StepsPage, TodayPage } from './pages';
 import { editorConfig } from './editors';
 import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
+import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
+import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
 
 const { account, owner } = document.body.dataset;
 const isOwner = owner === 'true';
 const storageKey = `langkah.v1.${account || 'preview'}`;
+const preferenceKey = uiKey(account);
 const navigation = [
   ['Hari ini', House, TodayPage], ['Impian', Flag, DreamsPage], ['Langkah', Footprints, StepsPage],
   ['Keuangan', Wallet, FinancePage], ['Simulasi', ChartNoAxesCombined, SimulationPage],
-  ['Peta Hidup', Compass, LifePage], ['Refleksi', NotebookPen, ReflectionPage]
+  ['Peta Hidup', Compass, LifePage], ['Refleksi', NotebookPen, ReflectionPage], ['Pengaturan', Settings, SettingsPage]
 ];
 
 function load() {
@@ -83,7 +86,22 @@ function Backup({ state, replaceState, close, notify, ask }) {
 }
 
 function App() {
-  const [opening, finishOpening] = useOpening();
+  const [prefs, setUi] = useState(() => readUi(preferenceKey));
+  const prefsRef = useRef(prefs);
+  const [opening, finishOpening] = useOpening(prefs.quiet);
+  const [interaction, setInteraction] = useState(null);
+  const [reaction, setReaction] = useState(null);
+  const [focus, setFocus] = useState(null);
+  const focusRun = useRef(null);
+  const audioContext = useRef(null);
+  const [celebration, setCelebration] = useState(false);
+  const celebrated = useRef(new Set());
+  const surprise = useRef(null);
+  const [newlyUnlocked, setNewlyUnlocked] = useState([]);
+  const previousBadges = useRef(null);
+  const previousStreak = useRef(null);
+  const endCelebration = useCallback(() => setCelebration(false), []);
+  const closeTip = () => setInteraction(null);
   const [loaded] = useState(load);
   const [state, setState] = useState(loaded.state);
   const current = useRef(state);
@@ -95,6 +113,46 @@ function App() {
   const [date, setDate] = useState(today);
   const pageRef = useRef(null);
   const moveFocus = useRef(false);
+
+  function setPrefs(patch) {
+    const next = { ...prefsRef.current, ...patch };
+    prefsRef.current = next;
+    setUi(next);
+    writeUi(preferenceKey, next);
+  }
+
+  useEffect(() => {
+    function sync(event) {
+      if (event.key !== preferenceKey) return;
+      const next = readUi(preferenceKey);
+      prefsRef.current = next;
+      setUi(next);
+    }
+    function visible() { document.documentElement.classList.toggle('document-hidden', document.hidden); }
+    window.addEventListener('storage', sync);
+    document.addEventListener('visibilitychange', visible);
+    visible();
+    return () => {
+      window.removeEventListener('storage', sync);
+      document.removeEventListener('visibilitychange', visible);
+      audioContext.current?.close().catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('quiet-motion', prefs.quiet);
+    if (prefs.quiet) endCelebration();
+  }, [prefs.quiet, endCelebration]);
+
+  useEffect(() => {
+    if (opening === 'full') setPrefs({ lastIntro: today() });
+  }, [opening]);
+
+  useEffect(() => {
+    if (!reaction) return;
+    const timer = setTimeout(() => setReaction(null), 4000);
+    return () => clearTimeout(timer);
+  }, [reaction]);
 
   useEffect(() => {
     if (loaded.migrate) {
@@ -141,6 +199,7 @@ function App() {
   }
   function selectTab(index) {
     if (index !== tab) {
+      closeTip();
       moveFocus.current = true;
       setTab(index);
     }
@@ -211,22 +270,137 @@ function App() {
       return saved;
     }});
   }
+  function vibrate() {
+    if (prefsRef.current.vibration && !document.hidden) navigator.vibrate?.(10);
+  }
+  function celebrate(kind) {
+    if (prefsRef.current.quiet || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const key = `${preferenceKey}.celebrated.${kind}`;
+    if (celebrated.current.has(kind)) return;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch { /* The in-memory limiter still applies. */ }
+    celebrated.current.add(kind);
+    setCelebration(true);
+  }
+  function respond(kind, message) {
+    setReaction({ kind, message, id: uid() });
+  }
+  function markDone(step, day) {
+    if (!update('steps', { ...step, done: [...step.done, day] })) return false;
+    respond('step', 'Satu langkah selesai!');
+    vibrate();
+    return true;
+  }
   function toggle(step) {
-    if (step.date && step.date > date) {
+    const day = today();
+    const latest = current.current.steps.find(item => item.id === step.id);
+    if (!latest) return;
+    if (latest.date && latest.date > day) {
       notify('Langkah ini belum masuk tanggal mulai.');
       return;
     }
-    const done = isDone(step, date)
-      ? step.done.filter(day => step.repeat !== 'once' && day !== date)
-      : [...step.done, date];
-    update('steps', { ...step, done });
+    if (isDone(latest, day)) {
+      update('steps', { ...latest, done: latest.done.filter(value => latest.repeat !== 'once' && value !== day) });
+      return;
+    }
+    markDone(latest, day);
   }
 
-  const financial = finances(state, date), counts = activity(state.steps);
+  function startFocus(step) {
+    if (step.date && step.date > today()) {
+      notify('Langkah ini belum masuk tanggal mulai.');
+      return;
+    }
+    const token = uid();
+    focusRun.current = token;
+    setFocus({ step, token });
+    if (prefsRef.current.sound && window.AudioContext) {
+      try {
+        audioContext.current ||= new AudioContext();
+        audioContext.current.resume().catch(() => {});
+      } catch { /* The timer is usable without sound. */ }
+    }
+  }
+  function playFocusSound() {
+    const audio = audioContext.current;
+    if (!prefsRef.current.sound || audio?.state !== 'running' || document.hidden) return;
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    const start = audio.currentTime;
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(520, start);
+    tone.frequency.setValueAtTime(660, start + .09);
+    volume.gain.setValueAtTime(.045, start);
+    volume.gain.exponentialRampToValueAtTime(.001, start + .25);
+    tone.connect(volume);
+    volume.connect(audio.destination);
+    tone.start(start);
+    tone.stop(start + .25);
+  }
+  function finishFocus(session) {
+    if (focusRun.current !== session.token) return;
+    focusRun.current = null;
+    const step = current.current.steps.find(item => item.id === session.step.id);
+    const day = today();
+    if (!step || (step.date && step.date > day)) {
+      notify('Sesi fokus selesai. Langkah sudah tidak tersedia untuk hari ini.');
+      return;
+    }
+    if (!isDone(step, day) && !markDone(step, day)) return;
+    playFocusSound();
+    celebrate('focus');
+    notify('Fokus dua menit selesai.');
+  }
+
+  const financial = useMemo(() => finances(state, date), [state.transactions, state.opening, date]);
+  const counts = useMemo(() => activity(state.steps), [state.steps]);
   const goal = plan(state.profile, financial.balances[0], financial.allocated, date);
+  const streak = consecutive(counts, date);
+  const { badges, bestStreak } = useMemo(() => achievements(state, date, financial.balances[0], counts),
+    [date, state.reviews, state.transactions, state.profile.target, state.profile.next, financial.balances[0], counts]);
+  const stage = growth(bestStreak, financial.balances[0], state.profile.target);
+  const badgeSignature = badges.filter(badge => badge.unlocked).map(badge => badge.id).join(',');
+  useEffect(() => {
+    const unlocked = badgeSignature ? badgeSignature.split(',') : [];
+    const previous = previousBadges.current;
+    previousBadges.current = unlocked;
+    if (!previous) return;
+    const fresh = unlocked.filter(id => !previous.includes(id));
+    setNewlyUnlocked(existing => [...new Set([...existing.filter(id => unlocked.includes(id)), ...fresh])]);
+    if (fresh.some(id => id.startsWith('milestone-'))) {
+      respond('milestone', 'Milestone impian tercapai!');
+      celebrate('milestone');
+    }
+  }, [badgeSignature]);
+  useEffect(() => {
+    const previous = previousStreak.current;
+    previousStreak.current = { date, streak };
+    if (!streak && ((previous?.streak > 0 && previous.date !== date) || (!previous && bestStreak > 0))) {
+      respond('encourage', 'Kamu bisa mulai lagi dari satu langkah kecil.');
+    }
+  }, [date, streak, bestStreak]);
+
+  function openTip(anchor, another = false) {
+    const latest = readUi(preferenceKey, prefsRef.current);
+    if (surprise.current === null) surprise.current = Math.random() < 1 / 7;
+    const special = !another && surprise.current;
+    surprise.current = false;
+    const seenTips = { ...latest.seenTips, ...prefsRef.current.seenTips };
+    const tip = chooseTip({ seen: seenTips, date, hour: new Date().getHours(), streak, financial, surprise: special });
+    if (tip) setPrefs({ seenTips: { ...seenTips, [tip.id]: date } });
+    setInteraction({ anchor, tip });
+  }
+  function saveTip(tip) {
+    edit('lessons', { name: tip.category === 'surprise' ? 'Kejutan dari Tunas' : 'Tip dari Tunas', detail: tip.text, date });
+  }
+  const tunas = { stage, interaction, openTip, saveTip, closeTip, reaction, tipDate: nextTipDate(prefs.seenTips, date) };
+  const openBackup = () => setDialog({ title: 'Cadangan data', backup: true });
+  const acknowledgeBadge = id => setNewlyUnlocked(existing => existing.filter(value => value !== id));
   const Page = navigation[tab][2];
   const primary = [0, 2, 3];
-  const secondary = [1, 4, 5, 6];
+  const secondary = [1, 4, 5, 6, 7];
   const menuButton = (index, onClick, className) => {
     const [label, Icon] = navigation[index];
     return <button className={className} key={label} aria-current={tab === index ? 'page' : undefined}
@@ -235,20 +409,18 @@ function App() {
   const accountActions = className => <>
     {isOwner && <a className={className} href="/akses"><ShieldCheck size={17}/>Kelola akses</a>}
     {account && <form action="/api/access?action=logout" method="post"><button className={className} type="submit"><LogOut size={17}/>Keluar</button></form>}
-    <button className={className} onClick={() => setSection('dark', !state.dark)} aria-pressed={state.dark}>
-      {state.dark ? <Sun size={17}/> : <Moon size={17}/>}Mode tampilan
-    </button>
   </>;
   return <div className="layout" data-opening={opening || undefined}
     onClickCapture={() => { if (opening) finishOpening(); }}
     onKeyDownCapture={event => { if (opening && (event.key === 'Tab' || event.key === 'Escape')) finishOpening(); }}>
     {opening === 'full' && <Opening finish={finishOpening}/>}
+    {celebration && !prefs.quiet && <Celebration finish={endCelebration}/>}
     <aside className="sidebar">
       <button className="app-logo" onClick={() => selectTab(0)}><span data-opening-anchor><ArrowUpRight size={23}/></span>Langkah</button>
       <nav aria-label="Menu utama">
         {navigation.map((_, index) => menuButton(index, () => selectTab(index)))}
       </nav>
-      <div className="sidebar-footer">{accountActions()}</div>
+      <div className="sidebar-footer"><Tunas variant="sidebar" {...tunas}/>{accountActions()}</div>
     </aside>
     <nav className="mobile-nav" aria-label="Menu utama">
       {primary.map(index => menuButton(index, () => selectTab(index)))}
@@ -257,10 +429,10 @@ function App() {
     </nav>
     <main className="content">
       <header className="topbar"><span className="mobile-brand" data-opening-anchor aria-label="Langkah"><ArrowUpRight size={18}/></span><time dateTime={date}><CalendarDays size={17}/>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
-        <button className="button quiet" onClick={() => setDialog({ title: 'Cadangan data', backup: true })}><Download size={16}/>Cadangan data</button>
+        <Tunas variant="header" {...tunas}/>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening }}/>
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify }}/>
       </div>
     </main>
     {more && <Dialog close={() => setMore(false)} config={{
@@ -269,6 +441,10 @@ function App() {
         <hr/>{accountActions('button quiet')}
       </div>
     }}/>}
+    {focus && <Dialog config={{
+      title: 'Fokus dua menit', sheet: true, beforeClose: () => { focusRun.current = null; },
+      content: dismiss => <FocusTimer name={focus.step.name} onComplete={() => finishFocus(focus)} close={() => dismiss()}/>
+    }} close={() => { focusRun.current = null; setFocus(null); }}/>}
     {dialog && <Dialog config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
       close={() => setDialog(null)}/>}
     {confirmation && <Dialog config={{
