@@ -1,6 +1,10 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
-const key = 'langkah.v1';
+const { account, owner } = document.body.dataset;
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+const key = `langkah.v1.${account}`;
 const date = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const money = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +30,20 @@ function valid(s){
     rows(s.balances,x=>str(x.name)&&['asset','debt'].includes(x.type)&&num(x.amount)) &&
     rows(s.notes,x=>day(x.date)&&str(x.win)&&str(x.learn)&&str(x.next));
 }
-try {const saved=localStorage.getItem(key);if(saved){const parsed=JSON.parse(saved);if(!valid(parsed))throw Error();state=parsed;}}
+try {
+  const saved = localStorage.getItem(key);
+  const legacy = saved === null && owner === 'true' ? localStorage.getItem('langkah.v1') : null;
+  const raw = saved ?? legacy;
+  if (raw !== null) {
+    const parsed = JSON.parse(raw);
+    if (!valid(parsed)) throw Error();
+    state = parsed;
+    if (legacy !== null) {
+      localStorage.setItem(key, legacy);
+      localStorage.removeItem('langkah.v1');
+    }
+  }
+}
 catch {notify('Data lama tidak dapat dibaca. Pulihkan dari cadangan jika tersedia.');}
 function commit(next){
   try {localStorage.setItem(key,JSON.stringify(next));}

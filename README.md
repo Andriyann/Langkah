@@ -2,9 +2,19 @@
 
 Web app pribadi berbahasa Indonesia untuk mengejar impian lewat tindakan kecil.
 
-## Jalankan
+## Masuk dan kelola akses
 
-Ekstrak ZIP, lalu buka index.html di browser. Untuk penyimpanan yang konsisten atau akses dari perangkat lain, jalankan folder ini lewat server lokal atau host statis. Contoh lokal: jalankan `python3 -m http.server 8000` dari folder Langkah, lalu buka http://localhost:8000. Tidak perlu instal paket atau build.
+Buka [Langkah](https://langkah-chi.vercel.app) dan pilih **Masuk dengan Google**. Akun pemilik, `andriyann81@gmail.com`, dapat membuka **Kelola akses** untuk mengizinkan akun Gmail atau Google Workspace. Pencabutan akses berlaku saat sesi berikutnya diperiksa oleh server.
+
+Catatan, impian, dan data keuangan tetap tersimpan di browser, terpisah per akun. Data dari versi sebelumnya di alamat yang sama dimigrasikan saat pemilik masuk.
+
+## Konfigurasi Vercel
+
+- Hubungkan Upstash Redis agar Vercel menyediakan `KV_REST_API_URL` dan `KV_REST_API_TOKEN`.
+- Buat OAuth Client bertipe **Web application** di Google Cloud. Tambahkan redirect URI `https://langkah-chi.vercel.app/api/access?action=callback`.
+- Simpan kredensial sebagai `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di lingkungan Production, lalu deploy ulang. Untuk domain lain atau pengujian HTTPS, sesuaikan `LANGKAH_ORIGIN` dan redirect URI.
+- Saat consent screen Google masih dalam mode Testing, tambahkan pemilik dan akun yang akan menguji sebagai test user. Pemilik tetap perlu menyetujui akun tambahan di dalam Langkah.
+- Untuk pengembangan, pasang dependensi dengan `npm ci` dan jalankan melalui Vercel CLI. Login dengan cookie aman memerlukan konfigurasi OAuth dan alamat HTTPS yang sesuai.
 
 ## Mulai dari satu tindakan
 
@@ -15,10 +25,11 @@ Ekstrak ZIP, lalu buka index.html di browser. Untuk penyimpanan yang konsisten a
 
 Target bisa memakai kekayaan bersih, nominal rupiah manual, atau jumlah manual. Estimasi per bulan membagi selisih target dengan sisa hari yang dikonversi ke bulan rata-rata. Perhitungan tidak memasukkan imbal hasil.
 
-Data tersimpan di penyimpanan lokal browser pada alamat yang kamu buka. Tidak ada akun, backend, sinkronisasi Budggt, atau pengiriman data. Ekspor cadangan JSON sebelum berpindah browser, alamat web, atau perangkat. Pemulihan mengganti seluruh data setempat.
+Data tersimpan di penyimpanan lokal browser pada alamat yang kamu buka. Server menyimpan sesi login dan daftar akun yang disetujui. Data keuangan disimpan di browser. Ekspor cadangan JSON sebelum berpindah browser, alamat web, atau perangkat. Pemulihan mengganti seluruh data setempat.
 
 ## Source code
 
-- index.html: struktur halaman dan dialog
-- style.css: desain responsif dan tema gelap
-- app.js: fitur, perhitungan, dan penyimpanan
+- lib/app-shell.mjs: struktur halaman dan dialog
+- public/style.css: desain responsif dan tema gelap
+- public/app.js: fitur, perhitungan, dan penyimpanan
+- api/access.js: login Google, sesi, dan persetujuan akses
