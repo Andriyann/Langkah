@@ -90,7 +90,7 @@ function AllocationHistory({ rows, wallets, subcategories, target }) {
   const [limit, setLimit] = useState(8);
   return <section className="wealth-history">
     <h3>Riwayat alokasi</h3>
-    {!rows.length && <Empty>Belum ada alokasi.</Empty>}
+    {!rows.length && <Empty variant="goal">Belum ada alokasi.</Empty>}
     {!!rows.length && <ul className="records">{rows.slice(0, limit).map(tx => <li className="record" key={tx.id}>
       <div><strong>{tx.note || 'Alokasi'}</strong><small>{formatDate(tx.date, shortDate)}</small>
         <small>{wallets.get(tx.walletId)} → {subcategories.get(tx.subcategoryId) || 'Alokasi langsung'} → {target}</small></div>
@@ -111,7 +111,7 @@ function ValuationHistory({ asset, confirm, change }) {
   });
   return <section className="wealth-history">
     <h3><History size={16} aria-hidden="true"/>Riwayat penilaian</h3>
-    {!rows.length && <Empty>Belum ada penilaian manual.</Empty>}
+    {!rows.length && <Empty variant="goal">Belum ada penilaian manual.</Empty>}
     {!!rows.length && <ul className="records">{rows.slice(0, limit).map(item => <li className="record" key={item.id}>
       <div><strong>{money(item.value)}</strong><small>{formatDate(item.date, shortDate)}</small></div>
       {!asset.archivedOn && <DeleteButton label={`Hapus penilaian ${formatDate(item.date, shortDate)}`} onClick={() => requestRemoval(item)}/>}
@@ -265,7 +265,7 @@ export function WealthPage({ state, date, financial, mainPlan, workspace, record
     <div className="finance-split">
       <div className="page-stack">
         <Card><h2>{type === 'goal' ? 'Daftar tujuan' : 'Daftar aset'}</h2>
-          {active.length ? rows(active) : <Empty>Belum ada aset aktif.</Empty>}</Card>
+          {active.length ? rows(active) : <Empty variant="goal">Belum ada aset aktif.</Empty>}</Card>
         {!!archived.length && <Card><h2>Arsip</h2>{rows(archived)}</Card>}
       </div>
       {!mobile && focus && <Card className="finance-detail-panel">{detail(focus)}</Card>}

@@ -1,3 +1,4 @@
+import { Icon, IconBadge, transactionIcon } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
 import { formatDate, integer, isDate, money, uid } from './model';
@@ -55,8 +56,7 @@ export function useMobile() {
 }
 
 function WalletIcon({ wallet }) {
-  const Icon = walletIcons[wallet.kind];
-  return <span className="wallet-icon" data-color={wallet.color}><Icon size={20} aria-hidden="true"/></span>;
+  return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet' }[wallet.kind]} tone="wallet"/>;
 }
 
 export function openWalletEditor(workspace, wallet) {
@@ -377,7 +377,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
     </div>
     <div className="finance-split">
       <div className="page-stack">
-        {!groups.length && <Card><Empty>{invalidRange ? 'Tanggal awal harus sama dengan atau sebelum tanggal akhir.' : 'Belum ada transaksi untuk pilihan ini.'}</Empty></Card>}
+        {!groups.length && <Card><Empty variant="transaction">{invalidRange ? 'Tanggal awal harus sama dengan atau sebelum tanggal akhir.' : 'Belum ada transaksi untuk pilihan ini.'}</Empty></Card>}
         {groups.map(group => <Card key={group.date}>
           <div className="card-heading"><h2>{formatDate(group.date, shortDate)}</h2>
             <strong aria-label="Total bersih harian" data-positive={group.total > 0n}>{group.total > 0n ? '+' : ''}{money(group.total)}</strong></div>
@@ -385,7 +385,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
             const amount = transactionImpact(item, filters.wallet);
             const destination = item.toWalletId ? ` → ${labelFor(indexes.wallets, item.toWalletId)}` : '';
             return <li key={item.id}><button className="finance-row" aria-pressed={!mobile && item.id === entry?.id} onClick={() => choose(item)}>
-              <span className="wallet-icon" data-color="forest"><ArrowLeftRight size={18} aria-hidden="true"/></span>
+              <span className="wallet-icon" data-color="forest"><Icon name={transactionIcon[item.type]}/></span>
               <span><strong>{item.note || transactionLabels[item.type]}</strong>
                 <small>{labelFor(indexes.wallets, item.walletId)}{destination}{item.subcategoryId && ` · ${labelFor(indexes.subcategories, item.subcategoryId)}`}</small></span>
               <strong className="finance-row-amount" data-positive={amount > 0}>{amount > 0 ? '+' : amount < 0 ? '−' : ''}{money(item.amount)}</strong>
@@ -406,6 +406,13 @@ export function FinanceNavigation({ value, select, record }) {
     const rail = menu.current;
     const active = rail.querySelector('[aria-current=page]');
     if (!active) return;
+    const place = () => {
+      rail.style.setProperty('--tab-x', active.offsetLeft + 'px');
+      rail.style.setProperty('--tab-width', String(active.offsetWidth));
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(rail);
     const frame = requestAnimationFrame(() => {
       const viewport = rail.getBoundingClientRect(), bounds = active.getBoundingClientRect();
       if (bounds.left >= viewport.left + 4 && bounds.right <= viewport.right - 4) return;
@@ -414,13 +421,13 @@ export function FinanceNavigation({ value, select, record }) {
       rail.scrollTo({ left: rail.scrollLeft + bounds.left - viewport.left - (viewport.width - bounds.width) / 2,
         behavior: reduce ? 'instant' : 'smooth' });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [value]);
   return <>
     <div className="finance-nav-row">
-      <nav className="finance-nav" aria-label="Menu Keuangan" ref={menu}>
+      <nav className="finance-nav" aria-label="Menu Keuangan" role="tablist" ref={menu}>
         {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
-          aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
+          role="tab" aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ArrowLeftRight', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
     </div>

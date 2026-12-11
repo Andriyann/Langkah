@@ -1,3 +1,4 @@
+import { IconBadge, BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Target } from 'lucide-react';
 import { addDays, addMonths, formatDate, integer, money } from './model';
@@ -22,7 +23,7 @@ function MonthActivity({ date, counts, selected, select }) {
   const duration = Number(addDays(addMonths(start, 1), -1).slice(-2));
   const offset = (new Date(start).getUTCDay() + 6) % 7;
   return <Card className="cash-calendar">
-    <div className="card-heading"><div><h2>Aktivitas bulan ini</h2><small>{formatDate(start, monthName)}</small></div>
+    <div className="card-heading"><div><h2><IconBadge name="CalendarDays" tone="info"/>Aktivitas bulan ini</h2><small>{formatDate(start, monthName)}</small></div>
       {selected && <button className="button quiet" onClick={() => select('')}>Semua hari</button>}
     </div>
     <div className="cash-calendar-scroll">
@@ -44,11 +45,11 @@ function MonthActivity({ date, counts, selected, select }) {
 
 function RecentActivity({ rows, selected, viewTransactions, viewEntry, indexes }) {
   return <Card>
-    <div className="card-heading"><div><h2>{selected ? 'Transaksi hari terpilih' : 'Transaksi terbaru'}</h2>
+    <div className="card-heading"><div><h2><IconBadge name="Receipt" tone="saving"/>{selected ? 'Transaksi hari terpilih' : 'Transaksi terbaru'}</h2>
       {selected && <small>{formatDate(selected, shortDate)}</small>}</div>
       <button className="button quiet" onClick={() => viewTransactions(selected)}>Lihat transaksi<ChevronRight size={16}/></button>
     </div>
-    {!rows.length && <Empty>Belum ada transaksi pada pilihan ini.</Empty>}
+    {!rows.length && <Empty variant="report">Belum ada transaksi pada pilihan ini.</Empty>}
     {!!rows.length && <ul className="finance-rows">{rows.map(item => {
       const amount = transactionImpact(item);
       const origin = indexes.wallets.get(item.walletId);
@@ -63,7 +64,7 @@ function RecentActivity({ rows, selected, viewTransactions, viewEntry, indexes }
   </Card>;
 }
 
-export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry, goalFlash }) {
+export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry, goalFlash, viewWallets }) {
   const [selected, setSelected] = useState('');
   const { finance, profile } = state;
   const activity = useMemo(() => {
@@ -82,26 +83,30 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
   const archive = finance.legacyArchive;
   return <>
     <Card className="feature-card report-overview">
-      <div className="card-heading"><div><h2>Total saldo dompet</h2><strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
+      <div className="card-heading"><div><h2><IconBadge name="Wallet" tone="wallet"/>Total saldo dompet</h2><strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
         <small>{periodLabel(financial.currentPeriod)}</small></div>
-        <div><h3>Budget harian yang tersisa</h3><strong className="report-large"><AnimatedNumber value={financial.budget.dailyRemaining ?? 0}/> / hari</strong>
-          <small>{financial.budget.daysLeft} hari tersisa, termasuk hari ini</small></div>
+        <div><h3>Budget harian yang tersisa</h3><strong className="report-large">{financial.budget.budgeted > 0 ? <><AnimatedNumber value={financial.budget.dailyRemaining ?? 0}/> / hari</> : '—'}</strong>
+          <small>{financial.budget.budgeted > 0 ? `${financial.budget.daysLeft} hari tersisa, termasuk hari ini` : 'Atur budget untuk menghitung sisa harian.'}</small></div>
       </div>
       {financial.budget.spendable < 0 && <p role="status">Anggaran belanja terlampaui {money(-financial.budget.spendable)}.</p>}
     </Card>
+     {!(finance.wallets.length && financial.budget.budgeted > 0 && finance.transactions.some(item => item.type === 'income' || item.type === 'expense')) && <Card><h2>Mulai dari sini</h2><p>{[finance.wallets.length > 0, financial.budget.budgeted > 0, finance.transactions.some(item => item.type === 'income' || item.type === 'expense')].filter(Boolean).length} dari 3 langkah awal</p>
+      {!finance.wallets.length && <button className="button primary" onClick={viewWallets}>Tambah dompet pertama</button>}
+      <ol>{[[finance.wallets.length > 0, 'Tambah dompet', viewWallets], [financial.budget.budgeted > 0, 'Atur budget', viewBudget], [finance.transactions.some(item => item.type === 'income' || item.type === 'expense'), 'Catat transaksi pertama', () => viewTransactions('')]].map(([done, label, action]) => <li key={label}><button className="button quiet" onClick={action}>{done ? '✓ ' : ''}{label}</button></li>)}</ol>
+    </Card>}
     <div className="report-metrics">
-      <Metric label="Pemasukan periode ini" value={<AnimatedNumber value={financial.income}/>}/>
-      <Metric label="Pengeluaran periode ini" value={<AnimatedNumber value={financial.expense}/>}/>
-      <Metric label="Yang ditabung" value={<AnimatedNumber value={financial.saved}/>}/>
-      <Metric label="Rasio menabung" value={percent(financial.rate)} good={financial.rate >= 50}/>
+      <Metric label={<><IconBadge name="ArrowDownLeft" tone="income"/>Pemasukan periode ini</>} value={<AnimatedNumber value={financial.income}/>}/>
+      <Metric label={<><IconBadge name="ArrowUpRight" tone="expense"/>Pengeluaran periode ini</>} value={<AnimatedNumber value={financial.expense}/>}/>
+      <Metric label={<><IconBadge name="PiggyBank" tone="saving"/>Yang ditabung</>} value={<AnimatedNumber value={financial.saved}/>}/>
+      <Metric label={<><IconBadge name="Gauge" tone="info"/>Rasio menabung</>} value={percent(financial.rate)} good={financial.rate >= 50}/>
     </div>
     <div className="two-col">
       <Card><div className="card-heading"><h2>Progres budget</h2>
-        <button className="button quiet" onClick={viewBudget}>Lihat budget<ChevronRight size={16}/></button></div>
+        <button className="button quiet" onClick={viewBudget}>{financial.budget.budgeted > 0 ? 'Lihat budget' : 'Atur budget'}<ChevronRight size={16}/></button></div>
         {finance.categories.filter(item => item.role !== 'income').map(category => {
           const amount = financial.budget.categories.get(category.id);
           return <div className="report-budget-item" key={category.id}>
-            <div className="card-heading"><strong>{category.name}</strong><span className="budget-status" data-status={amount.status}>{statuses[amount.status]}</span></div>
+            <div className="card-heading"><strong>{category.name}</strong><BudgetStatus budgeted={amount.budgeted} spent={amount.spent}/></div>
             <Progress value={amount.spent} max={amount.budgeted} label={`Pemakaian ${category.name}`}/>
             <small>{money(amount.spent)} / {money(amount.budgeted)} · Sisa {money(amount.remaining)}</small>
           </div>;
@@ -115,7 +120,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
         <p className="goal-number">{money(financial.mainGoalBalance)} <small>/ {money(profile.target)}</small></p>
         <Progress value={financial.mainGoalBalance} max={profile.target} label="Progres tujuan utama"/>
         <p className="muted">Sisa {money(goal.gap)}{goal.due && ` · Tenggat ${formatDate(goal.due, shortDate)}`}</p>
-        <p className="muted">Nilai aset terpisah {money(financial.assetValueTotal)}.</p>
+        {financial.assetValueTotal > 0 && <p className="muted">Total nilai aset {money(financial.assetValueTotal)}.</p>}
       </Card>
     </div>
     <div className="two-col report-activity">
@@ -144,7 +149,7 @@ function Breakdown({ title, amounts }) {
   const index = Math.min(chosen, Math.max(0, display.length - 1));
   let cursor = 0;
   return <Card className="report-breakdown"><h2>{title}</h2>
-    {!total ? <Empty>Belum ada transaksi untuk periode ini.</Empty> : <>
+    {!total ? <Empty variant="report">Belum ada transaksi untuk periode ini.</Empty> : <>
       <div className="report-donut">
         <svg viewBox="0 0 100 100" role="img" aria-label={`${title}, total ${money(total)}`}>
           <circle className="report-donut-track" cx="50" cy="50" r="38" fill="none" strokeWidth="12"/>

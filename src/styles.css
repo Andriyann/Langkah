@@ -591,3 +591,49 @@ button[aria-pressed=true] svg { color: var(--good); }
 .today-week-summary strong, .today-week-summary strong.streak-number { display: block; white-space: nowrap; line-height: 1.35; }
 .today-week-summary .streak-flame { display: inline-block; margin-inline-end: var(--space-1); vertical-align: -.15em; color: var(--good); }
 .settings-account { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+:root {
+  --icon-income: #18734b; --icon-expense: #b33e36; --icon-saving: #526b15;
+  --icon-goal: #886011; --icon-asset: #08766b; --icon-wallet: #225c42;
+  --icon-warning: #946000; --icon-info: #2865ad; --icon-neutral: #59635d;
+  --icon-tint: 10%;
+}
+:root.dark {
+  --icon-income: #70dfab; --icon-expense: #ff9d91; --icon-saving: #d9f27e;
+  --icon-goal: #f1ce77; --icon-asset: #73daca; --icon-wallet: #9adcb5;
+  --icon-warning: #ffd076; --icon-info: #91bfff; --icon-neutral: #c0cbc4;
+  --icon-tint: 16%;
+}
+[data-tone="income"] { --icon-color: var(--icon-income); }
+[data-tone="expense"] { --icon-color: var(--icon-expense); }
+[data-tone="saving"] { --icon-color: var(--icon-saving); }
+[data-tone="goal"] { --icon-color: var(--icon-goal); }
+[data-tone="asset"] { --icon-color: var(--icon-asset); }
+[data-tone="wallet"] { --icon-color: var(--icon-wallet); }
+[data-tone="warning"] { --icon-color: var(--icon-warning); }
+[data-tone="info"] { --icon-color: var(--icon-info); }
+[data-tone="neutral"] { --icon-color: var(--icon-neutral); }
+.icon-badge {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 13px; color: var(--icon-color);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--icon-color) var(--icon-tint), transparent), color-mix(in srgb, var(--icon-color) 5%, transparent));
+}
+.app-icon { flex-shrink: 0; transition: transform 150ms ease-out; }
+.icon-status { display: inline-flex; align-items: center; gap: 5px; color: var(--icon-color); font-size: .8rem; }
+.card-heading h2, .metric-card > p { display: flex; align-items: center; gap: 10px; }
+button:hover .app-icon { transform: translateY(-1px) rotate(-3deg); }
+button:active .app-icon { transform: scale(.9); }
+.finance-nav [aria-selected="true"] .app-icon { animation: icon-pop 220ms ease-out; }
+.sidebar svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.sidebar [aria-current] svg { color: var(--icon-saving); animation: icon-pop 220ms ease-out; }
+@keyframes icon-pop { 50% { transform: scale(1.15); } }
+.quiet-motion .app-icon, .quiet-motion .sidebar svg { animation: none; transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .app-icon, .sidebar svg { animation: none !important; transition: none !important; transform: none !important; }
+}
+.empty-art { color: var(--icon-wallet); flex-shrink: 0; }
+.empty-sprout { transform-origin: 40px 27px; animation: sprout-sway 5s ease-in-out infinite; }
+@keyframes sprout-sway { 50% { transform: rotate(4deg); opacity: .8; } }
+.quiet-motion .empty-sprout { animation: none; }
+@media (prefers-reduced-motion: reduce) { .empty-sprout { animation: none; } }
+.feature-card .icon-badge { --icon-color: #d9f27e; }

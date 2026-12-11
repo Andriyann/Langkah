@@ -279,7 +279,7 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
     <Heading title="Keuangan"/>
     <FinanceNavigation value={tab} select={menu} record={recordTransaction}/>
     {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions }}
-      viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewBudget={() => setTab('Budget')}/>}
+      viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewWallets={() => setTab('Dompet')} viewBudget={() => setTab('Budget')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
       workspace={financeWorkspace} record={recordTransaction} initialView={transactionView}/>}

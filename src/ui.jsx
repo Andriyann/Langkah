@@ -1,3 +1,4 @@
+import { EmptyArt } from './empty-art';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Plus, Sprout, Trash2, Undo2 } from 'lucide-react';
 import { addDays, addMonths, formatDate, integer, money } from './model';
@@ -16,9 +17,9 @@ export function EditButton({ onClick, label = 'Edit' }) {
 export function DeleteButton({ onClick, label }) {
   return <button className="button quiet icon-button" type="button" onClick={onClick} aria-label={label} title={label}><Trash2 size={16}/></button>;
 }
-export function Empty({ children, action, label }) {
-  if (!action) return <p className="muted">{children}</p>;
-  return <div className="empty-state"><Sprout size={20} aria-hidden="true"/><p>{children}</p>
+export function Empty({ children, action, label, variant = 'wallet' }) {
+  if (!action) return <div className="empty-state"><EmptyArt variant={variant}/><p className="muted">{children}</p></div>;
+  return <div className="empty-state"><EmptyArt variant={variant}/><p>{children}</p>
     <button className="button quiet" onClick={action}>{label}</button>
   </div>;
 }

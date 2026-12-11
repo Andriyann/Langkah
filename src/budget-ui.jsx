@@ -1,3 +1,4 @@
+import { BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Coffee, Gift, Heart, Home, Leaf, Plus, Settings2,
   ShoppingBag, Target, Train, Wallet, CircleDot, ArrowDownToLine } from 'lucide-react';
@@ -145,7 +146,7 @@ function Subcategories({ state, date, workspace, period, category, plan, summary
     <div className="card-heading"><h3>Subkategori</h3>
       <button className="button quiet" onClick={() => openSubcategory(workspace, state, period, category)}><Plus size={17}/>Tambah subkategori</button>
     </div>
-    {!entries.length && <Empty>Belum ada subkategori pada kategori ini.</Empty>}
+    {!entries.length && <Empty variant="budget">Belum ada subkategori pada kategori ini.</Empty>}
     {entries.map(item => {
       const amount = summary.subcategories.get(item.id);
       const planRow = planned.get(item.id);
@@ -155,7 +156,7 @@ function Subcategories({ state, date, workspace, period, category, plan, summary
         <div className="card-heading">
           <div className="finance-heading"><span className="wallet-icon" title={iconLabel}><Icon size={17} aria-hidden="true"/></span>
             <div><h3>{item.name}</h3>{target && <small>Alokasi ke {target}</small>}{item.archivedOn && <small>Arsip</small>}</div>
-          </div><Status value={amount.status}/>
+          </div><BudgetStatus budgeted={amount.budgeted} spent={amount.spent}/>
         </div>
         <BudgetMetrics value={amount} title={item.name}/>
         {!item.archivedOn && <div className="record-actions">
@@ -231,7 +232,7 @@ export function BudgetPage({ state, financial, date, workspace }) {
       <div className="page-stack">
         {categories.map(category => {
           const amount = summary.categories.get(category.id);
-          const title = <><span>{category.name}</span><small>{percent.format((shares.get(category.id) || 0) / 100)}%</small><Status value={amount.status}/></>;
+          const title = <><span>{category.name}</span><small>{percent.format((shares.get(category.id) || 0) / 100)}%</small><BudgetStatus budgeted={amount.budgeted} spent={amount.spent}/></>;
           return <Card key={category.id}>
             {mobile ? <details className="budget-category-details">
               <summary>{title}</summary>

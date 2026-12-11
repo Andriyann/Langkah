@@ -305,3 +305,14 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .quiet-motion .report-trend-bars span { animation: none; }
 .document-hidden .allocation-flow, .document-hidden .allocation-flow-track span,
 .document-hidden .goal-completion[data-goal-flash], .document-hidden .report-trend-bars span { animation-play-state: paused; }
+.finance-nav { position: relative; isolation: isolate; align-items: stretch; }
+.finance-nav::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 1px;
+  background: var(--lime); border-radius: 999px; z-index: -1;
+  transform-origin: left; transform: translateX(var(--tab-x, 0px)) scaleX(var(--tab-width, 0));
+  transition: transform 220ms ease-out; pointer-events: none;
+}
+.finance-nav .button { min-height: 44px; }
+.finance-nav [aria-current=page] { background: transparent; border-color: transparent; }
+.quiet-motion .finance-nav::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .finance-nav::before { transition: none; } }
