@@ -66,7 +66,7 @@ export function openWalletEditor(workspace, wallet) {
       <Field label="Nama dompet" name="name" maxLength={80} defaultValue={wallet?.name} required/>
       <Select label="Jenis dompet" name="kind" options={WALLET_KINDS.map(kind => [kind, walletLabels[kind]])} defaultValue={wallet?.kind || 'bank'}/>
       <Select label="Warna" name="color" options={WALLET_COLORS.map(color => [color, colorLabels[color]])} defaultValue={wallet?.color || 'forest'}/>
-      <Field label="Saldo awal (Rp)" name="opening" inputMode="text" defaultValue={integer.format(wallet?.openingBalance ?? 0)}/>
+      <MoneyField label="Saldo awal (Rp)" name="opening" initial={wallet?.openingBalance} signed/>
     </>,
     save: form => workspace.change(finance => saveWallet(finance, {
       ...form, openingBalance: validAmount(form.opening || '0')
@@ -75,12 +75,11 @@ export function openWalletEditor(workspace, wallet) {
 }
 
 function ReconcileFields({ balance }) {
-  const [actual, setActual] = useState(integer.format(balance));
-  let difference;
-  try { difference = validAmount(actual) - balance; } catch { /* Show the difference once the amount is valid. */ }
+  const [actual, setActual] = useState(balance);
+  const difference = actual - balance;
   return <>
     <p className="muted">Saldo tercatat {money(balance)}.</p>
-    <Field label="Saldo yang ditemukan (Rp)" name="actual" value={actual} onChange={event => setActual(event.target.value)} required/>
+    <MoneyField label="Saldo yang ditemukan (Rp)" name="actual" initial={balance} onValue={setActual} signed required/>
     {difference !== undefined && <p role="status">{difference === 0 ? 'Saldo cocok. Tanggal pencocokan akan diperbarui.'
       : `Penyesuaian yang akan dicatat: ${difference < 0 ? '−' : '+'}${money(Math.abs(difference))}.`}</p>}
   </>;

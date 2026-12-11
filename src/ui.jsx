@@ -112,15 +112,30 @@ export function Select({ label, options, ...props }) {
     return <option key={value} value={value}>{text}</option>;
   })}</select></Field>;
 }
-export function MoneyField({ label, name, initial = 0, onValue, required = false, initialFocus = false }) {
-  const [value, setValue] = useState(initial ? integer.format(initial) : '');
-  return <Field label={label}><input name={name} inputMode="numeric" placeholder="Rp 0" value={value} required={required} data-initial-focus={initialFocus ? '' : undefined}
-    onChange={event => {
-      const amount = Number(event.target.value.replace(/\D/g, ''));
-      if (!Number.isSafeInteger(amount)) return;
-      setValue(amount ? integer.format(amount) : '');
-      onValue?.(amount);
-    }}/></Field>;
+export function MoneyField({ label, name, initial = 0, onValue, required = false, initialFocus = false, signed = false }) {
+  const [value, setValue] = useState(initial || signed ? integer.format(initial) : '');
+  return <Field label={label}><span className="money-input"><span aria-hidden="true">Rp</span>
+    <input name={name} inputMode={signed ? 'text' : 'numeric'} placeholder="0" value={value} required={required}
+      pattern={signed ? '-?[0-9.]*' : undefined} data-initial-focus={initialFocus ? '' : undefined}
+      onChange={event => {
+        const input = event.currentTarget;
+        const raw = input.value;
+        const remaining = raw.slice(input.selectionStart).replace(/\D/g, '').length;
+        const digits = raw.replace(/\D/g, '');
+        const negative = signed && /^\s*(?:Rp\s*)?[-−]/i.test(raw);
+        const amount = Number(digits) * (negative ? -1 : 1);
+        if (!Number.isSafeInteger(amount)) return;
+        const formatted = digits ? (negative ? '-' : '') + integer.format(Math.abs(amount)) : negative ? '-' : '';
+        setValue(formatted);
+        onValue?.(amount);
+        let caret = formatted.length;
+        for (let count = remaining; caret > 0 && count > 0;) {
+          if (/\d/.test(formatted[--caret])) count--;
+        }
+        requestAnimationFrame(() => {
+          if (document.activeElement === input && input.value === formatted) input.setSelectionRange(caret, caret);
+        });
+      }}/></span></Field>;
 }
 export const numberFrom = value => Number(String(value ?? '').replace(/\D/g, ''));
 function motionDuration(name) {

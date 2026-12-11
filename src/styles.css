@@ -61,11 +61,11 @@
 }
 :root.dark {
   color-scheme: dark;
-  --canvas: #101a16; --panel: #192922; --soft: #24382e;
-  --border: #364b40; --border-control: #7b9284;
-  --text: #f0f6f1; --muted: #b4c4b9;
-  --forest: #204435; --hero-text: #f4fbf5; --hero-muted: #ceded3;
-  --progress: #a9d654; --focus-ring: #bfe36a;
+  --canvas: #141719; --panel: #1d2224; --soft: #293133;
+  --border: #3a4447; --border-control: #809093;
+  --text: #f0f4f4; --muted: #b3bec0;
+  --forest: #233a33; --lime: #c5dd91; --hero-text: #f4fbf5; --hero-muted: #ceded3;
+  --progress: #a8c881; --focus-ring: #b9d496;
   --good: #c2e598; --good-bg: #283f27;
   --warning: #ffd494; --warning-bg: #3f3020;
   --danger: #ffb6b8; --danger-bg: #482b2e;
@@ -661,3 +661,7 @@ h1.themed-heading .icon-badge { width: 44px; height: 44px; border-radius: 13px; 
 .dark .feature-card .icon-badge[data-tone="warning"] { --icon-color: #ffd076; }
 .dark .feature-card .icon-badge[data-tone="income"] { --icon-color: #70dfab; }
 .dark .chart-scenario { stroke: #f1ce77; }
+
+.money-input { position: relative; display: block; }
+.money-input > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.money-input > input { width: 100%; padding-inline-start: 40px; font-variant-numeric: tabular-nums; }
