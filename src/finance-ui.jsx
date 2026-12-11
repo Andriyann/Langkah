@@ -229,10 +229,17 @@ export function WalletPage({ finance, financial, date, workspace }) {
   </>;
 }
 
+const categoryEmoji = { shopping: '🛍️', home: '🏠', heart: '💚', book: '📚', coffee: '☕', gift: '🎁',
+  transport: '🚌', target: '🎯', leaf: '🌱', income: '💰', wallet: '👛', other: '📌' };
+const noteEmoji = [['☕','Kopi'], ['🍜','Makan'], ['🛒','Belanja'], ['🚗','Perjalanan'], ['⚡','Listrik'],
+  ['💚','Kesehatan'], ['🎁','Hadiah'], ['💰','Gaji'], ['🌱','Tabungan'], ['🏠','Rumah'], ['🎉','Perayaan'], ['📚','Belajar']];
+
 function TransactionFields({ finance, profile, date, lastWalletId, original, draft }) {
   const wallets = orderedWallets(finance.wallets.filter(row => active(row) || row.id === original?.walletId || row.id === original?.toWalletId));
   const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId)
     || wallets.find(active);
+  const [note, setNote] = useState(original?.note || '');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [type, setType] = useState(original?.type || draft?.type || 'expense');
   const [walletId, setWallet] = useState(original?.walletId || preferred?.id || '');
   const [entryDate, setDate] = useState(original?.date || date);
@@ -263,29 +270,70 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
       if (next) setDestination(destinationKey(next));
     }
   }
-  return <>
-    <MoneyField label="Nominal (Rp)" name="amount" initial={original?.amount} required initialFocus/>
-    <Select label="Jenis" name="type" options={TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])}
-      value={type} onChange={event => { setType(event.target.value); setSubcategory(''); }}/>
-    <Select label={type === 'transfer' ? 'Dompet asal' : 'Dompet'} name="walletId" required
-      options={[[ '', 'Pilih dompet' ], ...options(wallets, walletOption)]} value={walletId} onChange={event => setWallet(event.target.value)}/>
+  function chooseType(next) {
+    setType(next);
+    setSubcategory('');
+  }
+  return <div className="transaction-editor">
+    <div className="transaction-editor-top">
+      <Field label="Tanggal" type="date" name="date" required value={entryDate} onChange={event => setDate(event.target.value)}/>
+      <Select label="Jenis" name="type" options={TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])}
+        value={type} onChange={event => chooseType(event.target.value)}/>
+    </div>
+    <div className="transaction-type-options" role="group" aria-label="Jenis transaksi cepat">
+      {['expense', 'income', 'transfer'].map(kind => <button type="button" key={kind} className="transaction-chip"
+        aria-pressed={type === kind} onClick={() => chooseType(kind)}>
+        <Icon name={transactionIcon[kind]} size={16}/>{transactionLabels[kind]}
+      </button>)}
+    </div>
+    <div className="transaction-amount"><MoneyField label="Nominal (Rp)" name="amount" initial={original?.amount} required/></div>
+    <div className="transaction-section">
+      <Select label={type === 'transfer' ? 'Dompet asal' : 'Dompet'} name="walletId" required
+        options={[[ '', 'Pilih dompet' ], ...options(wallets, walletOption)]} value={walletId} onChange={event => setWallet(event.target.value)}/>
+      <div className="transaction-choices" role="group" aria-label="Dompet pilihan cepat">
+        {wallets.filter(active).slice(0, 4).map(wallet => <button type="button" key={wallet.id} className="transaction-chip"
+          aria-pressed={walletId === wallet.id} onClick={() => setWallet(wallet.id)}>
+          <WalletIcon wallet={wallet}/><span>{wallet.name}</span>
+        </button>)}
+      </div>
+    </div>
     {type === 'transfer' && <Select label="Dompet tujuan" name="toWalletId" required
       options={[[ '', 'Pilih dompet tujuan' ], ...options(wallets.filter(item => item.id !== walletId), walletOption)]}
       defaultValue={original?.toWalletId || ''}/>}
     {type === 'adjustment' && <Select label="Arah penyesuaian" name="direction"
       options={[[ 'increase', 'Tambah saldo' ], [ 'decrease', 'Kurangi saldo' ]]} defaultValue={original?.direction || 'increase'}/>}
-    <Field label="Tanggal" type="date" name="date" required value={entryDate} onChange={event => setDate(event.target.value)}/>
-    {isCategorized && <Select label="Subkategori" name="subcategoryId" value={selected?.id || ''}
-      onChange={event => chooseSubcategory(event.target.value)} options={[[ '', 'Tanpa subkategori' ], ...options(subcategories)]}/>}
+    {isCategorized && <div className="transaction-section">
+      <Select label="Subkategori" name="subcategoryId" value={selected?.id || ''}
+        onChange={event => chooseSubcategory(event.target.value)} options={[[ '', 'Tanpa subkategori' ], ...options(subcategories)]}/>
+      <div className="transaction-choices" role="group" aria-label="Subkategori pilihan cepat">
+        {subcategories.slice(0, 8).map(item => <button type="button" key={item.id} className="transaction-chip"
+          aria-pressed={selected?.id === item.id} onClick={() => chooseSubcategory(selected?.id === item.id ? '' : item.id)}>
+          <span aria-hidden="true">{categoryEmoji[item.icon] || '📌'}</span><span>{item.name}</span>
+        </button>)}
+      </div>
+    </div>}
     {type === 'allocation' && <Select label="Tujuan atau aset" name="destination" required value={destination}
       onChange={event => setDestination(event.target.value)} options={[[ '', 'Pilih tujuan atau aset' ], ...destinationOptions]}/>}
     {activeDestination && <p className="finance-path" role="status">
       {wallets.find(item => item.id === walletId)?.name || 'Dompet'} → {selected?.name || 'Alokasi langsung'} → {destinationName(finance, activeDestination, profile)}
       {type === 'expense' && ' · Dicatat sebagai alokasi'}
     </p>}
-    <TextArea label="Catatan" name="note" maxLength={500} defaultValue={original?.note}/>
+    <div className="transaction-section">
+      <TextArea label="Catatan" name="note" maxLength={500} value={note} placeholder="Misalnya, makan siang"
+        onChange={event => setNote(event.target.value)}/>
+      <button type="button" className="button quiet" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}>
+        <span aria-hidden="true">☺</span> {emojiOpen ? 'Tutup emoji' : 'Tambah emoji'}
+      </button>
+      {emojiOpen && <div className="transaction-emojis" role="group" aria-label="Emoji catatan">
+        {noteEmoji.map(([emoji, label]) => <button key={emoji} type="button" className="transaction-chip"
+          aria-label={`Sisipkan emoji ${label}`} onClick={() => {
+            const next = note ? `${note} ${emoji}` : emoji;
+            if (next.length <= 500) setNote(next);
+          }}>{emoji}</button>)}
+      </div>}
+    </div>
     <Field label="Tag (pisahkan dengan koma)" name="tags" maxLength={300} defaultValue={original?.tags.join(', ')}/>
-  </>;
+  </div>;
 }
 
 export function openTransactionEditor(workspace, state, date, lastWalletId, original, draft) {

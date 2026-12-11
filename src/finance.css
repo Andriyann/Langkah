@@ -334,3 +334,27 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .wallet-check .button, .wallet-actions .button { min-height: 44px; min-width: 44px; }
 .wallet-actions .button { border-radius: 8px 13px 8px 8px; }
 @media (max-width: 400px) { .wallet-check .button { grid-column: 2 / -1; justify-self: start; } }
+
+.transaction-editor, .transaction-section { display: grid; gap: 12px; min-width: 0; }
+.transaction-editor { gap: 16px; }
+.transaction-editor-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.transaction-editor .field { min-width: 0; }
+.transaction-editor select, .transaction-editor input { max-width: 100%; }
+.transaction-type-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.transaction-choices, .transaction-emojis { display: flex; flex-wrap: wrap; gap: 6px; }
+.transaction-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; min-width: 0; max-width: 100%; padding: 6px 9px;
+  border: 1px solid var(--border-control); border-radius: 8px 14px 8px 8px;
+  color: var(--text); background: var(--panel); font-size: .8rem; font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.transaction-chip:hover { background: var(--soft); }
+.transaction-chip[aria-pressed=true] { color: var(--lime-text); background: var(--lime); border-color: var(--lime); }
+.transaction-chip .wallet-brand, .transaction-chip .icon-badge { flex: 0 0 28px; width: 28px; height: 28px; padding: 3px; }
+.transaction-chip .wallet-brand img { width: 21px; height: 20px; }
+.transaction-amount { padding: 12px; border-radius: 12px 22px 12px 12px; background: var(--soft); border: 1px solid var(--border); }
+.transaction-amount input { font-size: clamp(1.45rem, 4vw, 2.15rem); font-weight: 750; }
+.transaction-section > .button { justify-self: start; min-height: 44px; }
+.transaction-emojis .transaction-chip { min-width: 44px; font-size: 1.2rem; }
+@media (max-width: 380px) { .transaction-type-options .transaction-chip { gap: 3px; padding-inline: 4px; } }
