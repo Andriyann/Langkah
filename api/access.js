@@ -170,11 +170,11 @@ async function renderAccess(res, redis, query) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   const query = new URL(req.url, 'http://localhost').searchParams;
   const action = query.get('action');
+  res.setHeader('Referrer-Policy', action === 'callback' ? 'no-referrer' : 'same-origin');
   const write = ['logout', 'grant', 'revoke'].includes(action);
   const method = write ? 'POST' : 'GET';
   if (req.method !== method) {
