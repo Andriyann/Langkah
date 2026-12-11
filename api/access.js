@@ -33,21 +33,76 @@ function redirect(res, location, cookies = []) {
   res.status(303).end();
 }
 
-function page(res, status, title, content) {
+function page(res, status, title, content, { login = false, warning = false } = {}) {
+  const hero = login ? `
+    <section class="login-hero" aria-labelledby="login-tagline">
+      <div class="hero-copy">
+        <p class="hero-kicker">Ruang tumbuhmu.</p>
+        <h2 id="login-tagline">Satu langkah kecil.</h2>
+      </div>
+      <div class="hero-art">
+        <svg class="hero-path" viewBox="0 0 400 224" aria-hidden="true" focusable="false">
+          <circle cx="296" cy="89" r="75" fill="#d9f27e" opacity=".07"/>
+          <circle cx="296" cy="89" r="58" fill="none" stroke="#d9f27e" opacity=".24"/>
+          <path d="M39 181C128 196 148 113 234 118c34 3 57-10 76-38" fill="none" stroke="#d9f27e" stroke-width="1.5" stroke-dasharray="3 6" opacity=".38"/>
+          <g class="step-stone stone-1">
+            <path d="M35 178q23-13 61-6 15 6 0 15-27 11-55 3-11-3-6-12Z" fill="#69865b"/>
+            <path d="M35 178q23-13 61-6" fill="none" stroke="#c0d5a0" opacity=".65"/>
+          </g>
+          <g class="step-stone stone-2">
+            <path d="M112 152q25-13 54-5 16 5 1 14-24 11-49 4-12-3-6-13Z" fill="#86a66c"/>
+            <path d="M113 152q25-13 53-5" fill="none" stroke="#d4e8a4" opacity=".65"/>
+          </g>
+          <g class="step-stone stone-3">
+            <path d="M183 125q27-14 55-5 14 5 1 14-26 11-50 3-9-3-6-12Z" fill="#abc581"/>
+            <path d="M184 125q26-13 53-5" fill="none" stroke="#e4f3bd" opacity=".73"/>
+          </g>
+          <g class="step-stone stone-4">
+            <path d="M257 104q24-13 67-8 21 6 6 16-32 14-65 4-12-4-8-12Z" fill="#d9f27e"/>
+            <path d="M258 104q24-13 65-8" fill="none" stroke="#f3ffd1" opacity=".85"/>
+          </g>
+          <g fill="#d9f27e">
+            <circle class="drift drift-one" cx="123" cy="87" r="3" opacity=".64"/>
+            <circle class="drift drift-two" cx="361" cy="127" r="3" opacity=".62"/>
+            <path class="drift drift-three" d="M208 57q12-3 18-14 3 14-18 14Z" opacity=".72"/>
+            <path class="drift drift-four" d="M73 126q9-2 15-12 4 12-15 12Z" opacity=".54"/>
+          </g>
+        </svg>
+        <button type="button" class="login-tunas" data-tip-next aria-label="Tunas, lihat tip lain" aria-controls="login-tip" disabled>
+          <span class="tunas-pop"><svg class="tunas-drawing" viewBox="0 0 80 92" aria-hidden="true" focusable="false">
+            <ellipse cx="40" cy="82" rx="26" ry="5" fill="#10281d" opacity=".35"/>
+            <path d="M40 80c2-14 2-34 9-49" fill="none" stroke="#d9f27e" stroke-width="6" stroke-linecap="round"/>
+            <path d="M40 57C18 56 11 42 11 29c19 0 33 10 29 28Z" fill="#a6ce68" stroke="#294b35" stroke-width="2"/>
+            <path d="M43 48c-1-21 11-33 28-37 3 19-8 36-28 37Z" fill="#d9f27e" stroke="#294b35" stroke-width="2"/>
+            <path d="M44 47q9-13 18-21M37 54Q27 44 20 40" fill="none" stroke="#426738" stroke-width="2" stroke-linecap="round"/>
+            <path d="M27 71c0-8 6-13 14-13s14 5 14 13c0 5-6 9-14 9s-14-4-14-9Z" fill="#e5f6a9" stroke="#294b35" stroke-width="2"/>
+            <circle cx="36" cy="68" r="1.5" fill="#183523"/><circle cx="46" cy="68" r="1.5" fill="#183523"/>
+            <path d="M38 72q3 4 6 0" fill="none" stroke="#183523" stroke-width="1.3" stroke-linecap="round"/>
+          </svg></span>
+        </button>
+      </div>
+    </section>` : '';
   res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8');
   res.end(`<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${title} · Langkah</title>
+  <title>${escapeHtml(title)} · Langkah</title>
   <link rel="stylesheet" href="/style.css">
+  ${login ? '<script type="module" src="/login.js"></script>' : ''}
 </head>
 <body data-access>
-  <main class="access-card">
-    <div class="brand"><span>↗</span> Langkah</div>
-    <h1>${title}</h1>
-    ${content}
+  <main class="${login ? 'login-layout' : 'access-layout'}">
+    ${hero}
+    <section class="access-card${login ? ' login-card' : ''}${warning ? ' login-card-warning' : ''}" aria-labelledby="access-title">
+      ${login ? '<p class="login-greeting" data-greeting>Selamat datang</p>' : `
+        <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M16 25v-7m0 0Q8 18 7 10q8 0 9 8m0 0q0-10 10-12 0 9-10 12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>Langkah</div>`}
+      <h1 id="access-title">${escapeHtml(title)}</h1>
+      ${content}
+    </section>
   </main>
 </body>
 </html>`);
@@ -218,10 +273,27 @@ export default async function handler(req, res) {
         ? 'Akun ini belum memiliki akses. Hubungi pemilik Langkah.'
         : query.get('login') === 'gagal' ? 'Login Google gagal. Silakan coba lagi.' : '';
       return page(res, 200, 'Masuk ke Langkah', `
-        ${message ? `<p role="status">${message}</p>` : ''}
-        <p>Akses tersedia bagi pemilik dan akun yang telah disetujui.</p>
-        <a class="access-button" href="/api/access?action=login">Masuk dengan Google</a>
-      `);
+        <p class="login-description">Akses tersedia bagi pemilik dan akun yang telah disetujui.</p>
+        ${message ? `<p class="login-notice" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8v5m0 4h.01M10.3 4.9 3.2 17.2A1.8 1.8 0 0 0 4.8 20h14.4a1.8 1.8 0 0 0 1.6-2.8L13.7 4.9a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>${escapeHtml(message)}</span>
+        </p>` : ''}
+        <a class="access-button login-google" data-google href="/api/access?action=login">
+          <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.5 9.5 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"/>
+            <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.9 1.3-4.2 2-6.9 2-5.3 0-9.9-3.6-11.5-8.4H5.5v5.3A20.4 20.4 0 0 0 24 44Z"/>
+            <path fill="#FBBC05" d="M12.5 27.6a12 12 0 0 1 0-7.2v-5.3h-7a20 20 0 0 0 0 17.8l7-5.3Z"/>
+            <path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.7A19.4 19.4 0 0 0 24 4c-8 0-15 4.5-18.5 11.1l7 5.3A12.2 12.2 0 0 1 24 12Z"/>
+          </svg>
+          <span data-google-label aria-live="polite">Masuk dengan Google</span>
+          <svg class="google-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="google-spinner" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-8-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </a>
+        <div class="login-tip">
+          <p class="tip-caption">Tip dari Tunas</p>
+          <p id="login-tip" aria-live="polite">Mulai dari langkah yang bisa selesai dalam dua menit.</p>
+        </div>
+      `, { login: true, warning: Boolean(message) });
     }
     res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(appShell(hash(session.sub), session.email === ownerEmail));
