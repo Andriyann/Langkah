@@ -120,7 +120,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
       </div>
       <div className="today-hero-body">
         <div>
-          <h1 className="opening-title"><span><span>Satu langkah</span></span>{' '}<span><span>kecil.</span></span></h1>
+          <div className="today-title"><IconBadge name="House" tone="saving" size={24}/><h1 className="opening-title"><span><span>Satu langkah</span></span>{' '}<span><span>kecil.</span></span></h1></div>
           {!hasSteps && <p data-opening-item="action">Pilih satu hal yang bisa kamu lakukan hari ini.</p>}
         </div>
         <div data-opening-item="action">
@@ -149,7 +149,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
     <Onboarding {...{ state, edit, recordTransaction }}/>
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading themed-heading"><IconBadge name="Sunrise" tone="goal" size={16}/>Impianmu</h2>
     <Card>
-      <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div>
+      <div className="card-heading"><div><h2 className="themed-heading"><IconBadge name="Target" tone="goal" size={16}/>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div>
         <div className="record-actions"><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/>
           <EditButton onClick={() => edit('profile')}/>
           <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div></div>
@@ -174,7 +174,7 @@ export function DreamsPage({ state, date, financial, goal, edit, update, showWea
   ];
   return <div className="page-stack">
     <Heading title="Impian" icon="Flag"/>
-    <Card className="feature-card"><div className="card-heading"><h2>{state.profile.name}</h2>
+    <Card className="feature-card"><div className="card-heading"><h2 className="themed-heading"><IconBadge name="Target" tone="goal" size={16}/>{state.profile.name}</h2>
       <div className="record-actions"><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/>
         <EditButton onClick={() => edit('profile')}/>
         <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div>
@@ -394,9 +394,9 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit, bad
       <button className="button quiet" onClick={() => edit('reviews', review)}>{review ? 'Edit refleksi' : 'Isi refleksi'}<ChevronRight size={16}/></button>
     </div>
       <div className="review-grid">
-        <div><h3>Kemenangan minggu ini</h3><p>{review?.win || '—'}</p></div>
-        <div><h3>Kebocoran waktu atau uang</h3><p>{review?.learn || '—'}</p></div>
-        <div><h3>1 perbaikan minggu depan</h3><p>{review?.next || '—'}</p></div>
+        <div><h3 className="themed-heading"><IconBadge name="Trophy" size={16} tone="goal"/>Kemenangan minggu ini</h3><p>{review?.win || '—'}</p></div>
+        <div><h3 className="themed-heading"><IconBadge name="Hourglass" size={16} tone="warning"/>Kebocoran waktu atau uang</h3><p>{review?.learn || '—'}</p></div>
+        <div><h3 className="themed-heading"><IconBadge name="Sprout" size={16} tone="income"/>1 perbaikan minggu depan</h3><p>{review?.next || '—'}</p></div>
       </div>
       {state.reviews.some(item => item.date !== currentWeek) && <details><summary>Review sebelumnya</summary>
         {[...state.reviews].filter(item => item.date !== currentWeek).sort((a,b) => b.date.localeCompare(a.date)).map(item => <div className="record" key={item.id}>
@@ -406,9 +406,9 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit, bad
       </details>}
     </Card>
     <div><h2 className="line-heading themed-heading"><IconBadge name="ScanSearch" tone="info" size={16}/>Audit bulan ini</h2><div className="three-col">
-      <Metric label="Langkah selesai" value={integer.format(monthDone)}/>
-      <Metric label="Masuk ke tujuan utama" value={money(financial.mainAllocationThisMonth)}/>
-      <Metric label="Selisih vs target bulanan" value={gap === null ? '—' : `${gap < 0 ? '−' : '+'}${money(Math.abs(gap))}`} good={gap !== null && gap >= 0}/>
+      <Metric label={<><IconBadge name="ListChecks" size={16} tone="income"/>Langkah selesai</>} value={integer.format(monthDone)}/>
+      <Metric label={<><IconBadge name="PiggyBank" size={16} tone="saving"/>Masuk ke tujuan utama</>} value={money(financial.mainAllocationThisMonth)}/>
+      <Metric label={<><IconBadge name="Scale" size={16} tone="info"/>Selisih vs target bulanan</>} value={gap === null ? '—' : `${gap < 0 ? '−' : '+'}${money(Math.abs(gap))}`} good={gap !== null && gap >= 0}/>
     </div></div>
     <Badges {...{ badges, newlyUnlocked, acknowledgeBadge }}/>
     <Card><div className="card-heading"><h2 className="themed-heading"><IconBadge name="LibraryBig" tone="goal" size={16}/>Arsip pelajaran hidup</h2><button className="button quiet" onClick={() => edit('lessons')}><Plus size={16}/>Tambah pelajaran</button></div>
