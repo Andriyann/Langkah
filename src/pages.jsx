@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
-  integer, isDone, money, project, streams, tracks, weekStart
+  initialState, integer, isDone, money, project, streams, tracks, weekStart
 } from './model';
 import {
-  Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
+  AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
   Progress, Select
 } from './ui';
 
@@ -15,7 +15,7 @@ const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
 function StepList({ items, date, edit, toggle, remove }) {
-  if (!items.length) return <Empty>{emptySteps}</Empty>;
+  if (!items.length) return <Empty action={() => edit('steps')} label="Buat langkah">{emptySteps}</Empty>;
   return <ul className="records">{items.map(step => <li className="record" key={step.id}>
     <label className="step-check">
       <input type="checkbox" checked={isDone(step, date)} onChange={() => toggle(step)} aria-label={step.name}/>
@@ -27,11 +27,27 @@ function StepList({ items, date, edit, toggle, remove }) {
     </label>
     <div className="record-actions">
       <EditButton onClick={() => edit('steps', step)}/>
-      <DeleteButton label={`Hapus ${step.name}`} onClick={() => {
-        if (window.confirm('Hapus langkah dan riwayat penyelesaiannya?')) remove('steps', step.id);
-      }}/>
+      <DeleteButton label={`Hapus ${step.name}`} onClick={() => remove('steps', step.id)}/>
     </div>
   </li>)}</ul>;
+}
+
+const defaultProfile = initialState().profile;
+
+function Onboarding({ state, edit }) {
+  const items = [
+    ['Isi impian', 'profile', Object.keys(defaultProfile).some(key => state.profile[key] !== defaultProfile[key])],
+    ['Tambah langkah pertama', 'steps', state.steps.length > 0],
+    ['Catat transaksi', 'transactions', state.transactions.length > 0]
+  ];
+  if (items.every(([, , complete]) => complete)) return null;
+  return <Card className="onboarding"><h2>Mulai dari sini</h2>
+    <ol>{items.map(([label, section, complete], index) => <li key={section}>
+      <button className="button quiet" onClick={() => edit(section)}>
+        {complete ? <><Check size={17} aria-hidden="true"/><span className="sr-only">Selesai</span></> : <span className="tag">{index + 1}</span>}
+        {label}
+      </button></li>)}</ol>
+  </Card>;
 }
 
 export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove }) {
@@ -54,21 +70,22 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
       <p>Pilih satu hal yang bisa kamu lakukan hari ini.</p>
       <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
     </section>
-    <div className="two-col">
+    <Onboarding state={state} edit={edit}/>
+    <div className="two-col daily-layout">
       <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} {...{ date, edit, toggle, remove }}/></Card>
       <Card><h2>7 hari terakhir</h2><Calendar date={date} counts={counts} days={7}/>
-        <p className="streak"><Flame size={18}/><strong>{consecutive(counts, date)} hari</strong> berturut-turut</p>
+        <p className="streak"><Flame size={18}/><strong key={consecutive(counts, date)}>{consecutive(counts, date)} hari</strong> berturut-turut</p>
       </Card>
     </div>
     <h2 className="line-heading">Impianmu</h2>
     <Card>
       <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div><EditButton onClick={() => edit('profile')}/></div>
-      <p className="goal-number">{money(balance)} <small>/ {money(state.profile.target)}</small></p>
+      <p className="goal-number"><AnimatedNumber value={balance}/> <small>/ {money(state.profile.target)}</small></p>
       <Progress value={balance} max={state.profile.target} label="Progres impian"/>
       <div className="goal-details">
         <div><small>Sisa menuju target</small><strong>{money(goal.gap)}</strong></div>
         <div><small>Target nabung bulan ini</small><strong>{goal.monthGoal === null ? 'Atur tenggat' : money(goal.monthGoal)}</strong></div>
-        {goal.due && <span className={`status ${onTrack ? 'good' : 'warning'}`}>{onTrack ? 'On Track' : 'Perlu Akselerasi'}</span>}
+        {goal.due && <span className={`status ${onTrack ? 'good' : 'warning'}`}>{onTrack ? 'Sesuai rencana' : 'Perlu dipercepat'}</span>}
       </div>
     </Card>
   </div>;
@@ -82,52 +99,72 @@ export function DreamsPage({ state, date, financial, goal, edit, update }) {
   ];
   return <div className="page-stack">
     <Heading title="Impian"/>
-    <Card><div className="card-heading"><h2>{state.profile.name}</h2><EditButton onClick={() => edit('profile')}/></div>
+    <Card className="feature-card"><div className="card-heading"><h2>{state.profile.name}</h2><EditButton onClick={() => edit('profile')}/></div>
+      <p className="goal-number"><AnimatedNumber value={balance}/> <small>/ {money(state.profile.target)}</small></p>
+      <Progress value={balance} max={state.profile.target} label="Progres impian utama"/>
       <div className="goal-details">
-        <div><small>Target Utama</small><strong>{money(state.profile.target)}</strong></div>
         <div><small>Target Lanjutan</small><strong>{money(state.profile.next)}</strong></div>
         <div><small>Tanggal Target Usia 24</small><strong>{formatDate(goal.due)}</strong></div>
       </div>
       <p className="why"><strong>Alasan utama</strong><br/>{state.profile.why || 'Belum ditulis.'}</p>
     </Card>
-    <div className="card-heading"><h2>Tangga milestone</h2><small>Rata-rata alokasi {money(financial.average)}/bulan</small></div>
+    <div className="two-col dreams-layout"><div className="milestones"><div className="card-heading"><h2>Tangga milestone</h2><small>Rata-rata alokasi {money(financial.average)}/bulan</small></div>
     <div className="milestones">{milestones.map(([amount, label], index) => {
       const eta = project(balance, financial.average, 0, amount, date);
       return <Card className="milestone" key={label}>
-        <div className="milestone-number">{balance >= amount ? <Check size={18}/> : index + 1}</div>
+        <div className={`milestone-number ${balance >= amount ? 'completed' : ''}`}>{balance >= amount ? <Check size={18}/> : index + 1}</div>
         <div><h3>{label}</h3><p className="muted">{balance >= amount ? 'Tercapai' : eta ? `Estimasi ${formatDate(eta.date)}` : 'Belum ada estimasi'}</p></div>
         <div><strong>{money(amount)}</strong><Progress value={balance} max={amount} label={label}/></div>
       </Card>;
-    })}</div>
+    })}</div></div>
     <Card><div className="card-heading"><h2>Impian pendukung</h2><button className="button quiet" onClick={() => edit('supporting')}><Plus size={16}/>Tambah</button></div>
       {state.supporting.length ? <ul className="records">{state.supporting.map(item => <li className="record" key={item.id}>
         <label className="step-check"><input type="checkbox" checked={item.done} onChange={() => update('supporting', { ...item, done: !item.done })}/><strong>{item.name}</strong></label>
         <EditButton onClick={() => edit('supporting', item)}/>
-      </li>)}</ul> : <Empty>Simpan target karier, pendidikan, atau bisnis di sini.</Empty>}
-    </Card>
+      </li>)}</ul> : <Empty action={() => edit('supporting')} label="Tambah impian pendukung">Simpan target karier, pendidikan, atau bisnis di sini.</Empty>}
+    </Card></div>
     {state.legacyGoals.length > 0 && <Card><h2>Arsip impian versi sebelumnya</h2>
       {state.legacyGoals.map(item => <div className="record" key={item.id}><span>{item.name}</span><strong>{item.type === 'count' ? integer.format(item.target) : money(item.target)}</strong></div>)}
     </Card>}
   </div>;
 }
 
+const microIdeas = {
+  financial: ['Buka catatan transaksi', 'Catat nominal pertama', 'Pilih satu pengeluaran untuk diperiksa'],
+  study: ['Buka materi dan baca satu paragraf', 'Tulis satu pertanyaan', 'Siapkan satu latihan yang bisa dicoba'],
+  outreach: ['Temukan satu orang yang perlu dihubungi', 'Tulis kalimat pembuka', 'Buka draf dan isi subjek pesan'],
+  movement: ['Siapkan pakaian atau alat', 'Atur pengatur waktu dua menit', 'Mulai dengan satu gerakan ringan'],
+  general: ['Siapkan alat atau dokumen pertama', 'Tulis hasil terkecil yang ingin dicapai', 'Atur waktu dua menit dan mulai bagian termudah']
+};
+
 function MicroStep({ edit }) {
   const [task, setTask] = useState('');
-  const [suggestion, setSuggestion] = useState('');
-  const [draft, setDraft] = useState('');
+  const [kind, setKind] = useState('auto');
+  const [result, setResult] = useState(null);
+  function generate(event) {
+    event.preventDefault();
+    const name = task.trim();
+    if (!name) return;
+    const inferred = [
+      ['financial', /uang|saldo|anggaran|transaksi|pengeluaran|tagihan|tabung|investasi/i],
+      ['study', /belajar|baca|kursus|ujian|riset|materi|latihan soal/i],
+      ['outreach', /hubungi|email|pesan|kirim|klien|lamar|proposal|penawaran/i],
+      ['movement', /olahraga|lari|jalan kaki|senam|sepeda|latihan fisik/i]
+    ].find(([, pattern]) => pattern.test(name))?.[0] || 'general';
+    setResult({ task: name, ideas: microIdeas[kind === 'auto' ? inferred : kind] });
+  }
   return <Card><div className="icon-heading"><Sparkles size={19}/><h2>Pemecah aksi 2 menit</h2></div>
-    <form className="inline-form" onSubmit={event => {
-      event.preventDefault();
-      const name = task.trim();
-      if (!name) return;
-      setDraft(name);
-      setSuggestion(`Buka alat yang diperlukan untuk “${name}” dan tulis satu tindakan pertama.`);
-    }}>
-      <Field label="Tugas besar" value={task} onChange={event => { setTask(event.target.value); setSuggestion(''); }} required maxLength={180}/>
+    <form className="micro-form" onSubmit={generate}>
+      <Field label="Tugas besar" value={task} onChange={event => { setTask(event.target.value); setResult(null); }} required maxLength={180}/>
+      <Select label="Jenis tugas" value={kind} onChange={event => { setKind(event.target.value); setResult(null); }} options={[
+        ['auto', 'Deteksi dari judul'], ['financial', 'Keuangan'], ['study', 'Belajar'],
+        ['outreach', 'Komunikasi'], ['movement', 'Aktivitas fisik'], ['general', 'Lainnya']
+      ]}/>
       <button className="button quiet" type="submit">Pecah aksi<ArrowRight size={16}/></button>
     </form>
-    {suggestion && <div className="micro-result"><p>{suggestion}</p>
-      <button className="button primary" onClick={() => edit('steps', { name: suggestion, cue: draft, minutes: 2 })}><Plus size={16}/>Jadikan langkah</button>
+    {result && <div className="micro-result micro-options"><h3>Pilih langkah pertama</h3>
+      {result.ideas.map(idea => <button key={idea} className="button quiet" onClick={() =>
+        edit('steps', { name: `${idea} — ${result.task}`, minutes: 2 })}><Plus size={16}/>{idea}</button>)}
     </div>}
   </Card>;
 }
@@ -137,15 +174,15 @@ export function StepsPage({ state, date, counts, edit, toggle, remove }) {
   const filtered = state.steps.filter(step => !filter || step.track === filter);
   return <div className="page-stack">
     <Heading title="Langkah" action={() => edit('steps')}>Tambah langkah</Heading>
-    <Card><div className="card-heading"><h2>Rencana aksi</h2><Select label="Jalur aksi" options={[[ '', 'Semua jalur' ], ...tracks]} value={filter} onChange={event => setFilter(event.target.value)}/></div>
+    <div className="two-col steps-layout"><Card><div className="card-heading"><h2>Rencana aksi</h2><Select label="Jalur aksi" options={[[ '', 'Semua jalur' ], ...tracks]} value={filter} onChange={event => setFilter(event.target.value)}/></div>
       {(filter ? [filter] : tracks).map(track => <div className="track" key={track}>
         <h3>{track}</h3><StepList items={filtered.filter(step => step.track === track)} {...{ date, edit, toggle, remove }}/>
       </div>)}
     </Card>
-    <MicroStep edit={edit}/>
+    <div className="page-stack"><MicroStep edit={edit}/>
     <Card><h2>Kalender konsistensi 30 hari</h2><Calendar date={date} counts={counts} days={30}/>
       <div className="calendar-legend"><small>Sedikit</small>{[0, 1, 2, 3].map(level => <span className={`calendar-cell level-${level}`} key={level}/>)}<small>Banyak</small></div>
-    </Card>
+    </Card></div></div>
   </div>;
 }
 
@@ -153,12 +190,17 @@ export function FinancePage({ state, financial, edit }) {
   const { balances, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
   const bucketTotal = balances.reduce((total, amount) => total + Math.max(0, amount), 0);
   return <div className="page-stack">
-    <Heading title="Keuangan" action={() => edit('transactions')}>Tambah transaksi</Heading>
-    <div className="stat-grid">
-      <Metric label="Saldo impian" value={money(balances[0])}/>
+    <Heading title="Keuangan"/>
+    <Card className="feature-card"><div className="card-heading">
+      <div><h2>Saldo impian</h2><strong className="metric-value"><AnimatedNumber value={balances[0]}/></strong></div>
+      <button className="button primary" onClick={() => edit('transactions')}><Plus size={17}/>Tambah transaksi</button>
+    </div><div className="goal-details"><div><small>Rasio tabungan · target ≥ 50%</small>
+      <strong>{rate === null ? '—' : <AnimatedNumber value={rate} format={percentage}/>}</strong></div>
+      {rate !== null && rate >= 50 && <span className="status good">Target tercapai</span>}
+    </div></Card>
+    <div className="two-col finance-metrics">
       <Metric label="Pemasukan bulan ini" value={money(income)}/>
       <Metric label="Pengeluaran bulan ini" value={money(expense)}/>
-      <Metric label="Saving rate" value={rate === null ? '—' : percentage(rate)} good={rate !== null && rate >= 50} detail="Target ≥ 50%"/>
     </div>
     <div className="two-col">
       <Card><h2>Sumber pemasukan</h2>
@@ -174,7 +216,7 @@ export function FinancePage({ state, financial, edit }) {
         </div>)}
       </Card>
     </div>
-    <Card className={creep > 10 ? 'caution-card' : ''}><div className="icon-heading"><TriangleAlert size={19}/><h2>Lifestyle Creep Guard</h2></div>
+    <Card className={creep > 10 ? 'caution-card' : ''}><div className="icon-heading"><TriangleAlert size={19}/><h2>Pantau pengeluaran konsumtif</h2></div>
       <p>{creep === null ? 'Belum ada pengeluaran konsumtif bulan lalu untuk dibandingkan.'
         : creep > 10 ? `Pengeluaran konsumtif naik ${percentage(creep)} dibanding bulan lalu.`
         : `Perubahan pengeluaran konsumtif ${percentage(creep)} dibanding bulan lalu.`}</p>
@@ -184,7 +226,7 @@ export function FinancePage({ state, financial, edit }) {
       {state.transactions.length ? <ul className="records">{[...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).map(tx => <li className="record" key={tx.id}>
         <div><strong>{tx.category}</strong><small>{formatDate(tx.date, shortDate)} · {txTypes[tx.type]}{tx.note && ` · ${tx.note}`}</small></div>
         <div className="record-actions"><strong>{tx.type === 'expense' ? '−' : '+'}{money(tx.amount)}</strong><EditButton onClick={() => edit('transactions', tx)}/></div>
-      </li>)}</ul> : <Empty>Belum ada transaksi.</Empty>}
+      </li>)}</ul> : <Empty action={() => edit('transactions')} label="Catat transaksi pertama">Belum ada transaksi.</Empty>}
     </Card>
     {state.legacyBalances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
       {state.legacyBalances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
@@ -215,13 +257,7 @@ export function SimulationPage({ state, date, financial, goal, setSection }) {
   const monthly = goal.monthly ?? contribution;
   return <div className="page-stack">
     <Heading title="Simulasi"/>
-    <div className="two-col simulation-grid">
-      <Card><h2>Simulasi tabungan</h2>
-        <Slider label="Tabungan rutin per bulan" value={simulation.regular} min={1_000_000} max={25_000_000} step={500_000} format={money} onChange={value => change('regular', value)}/>
-        <Slider label="Tambahan penghasilan yang ditabung" value={simulation.extra} max={20_000_000} step={500_000} format={money} onChange={value => change('extra', value)}/>
-        <Slider label="Imbal hasil tahunan" value={simulation.annual} max={12} format={percentage} onChange={value => change('annual', value)}/>
-      </Card>
-      <Card><h2>Estimasi pencapaian</h2>
+      <Card className="feature-card estimates"><h2>Estimasi pencapaian</h2>
         {[[profile.target, first], [profile.next, next]].map(([target, projection], index) => {
           const age = projection && dateSpan(profile.birth, projection.date);
           return <div className="estimate" key={index}><small>{money(target)}</small>
@@ -230,10 +266,16 @@ export function SimulationPage({ state, date, financial, goal, setSection }) {
           </div>;
         })}
       </Card>
-    </div>
-    <Card><h2>Proyeksi pertumbuhan aset</h2><GrowthChart points={points} scenario={scenario}/>
+    <div className="two-col simulation-grid">
+      <Card><h2>Simulasi tabungan</h2>
+        <Slider label="Tabungan rutin per bulan" value={simulation.regular} min={1_000_000} max={25_000_000} step={500_000} format={money} onChange={value => change('regular', value)}/>
+        <Slider label="Tambahan penghasilan yang ditabung" value={simulation.extra} max={20_000_000} step={500_000} format={money} onChange={value => change('extra', value)}/>
+        <Slider label="Imbal hasil tahunan" value={simulation.annual} max={12} format={percentage} onChange={value => change('annual', value)}/>
+      </Card>
+    <Card><h2>Proyeksi pertumbuhan aset</h2><GrowthChart points={points} scenario={scenario} targets={[profile.target, profile.next]} milestones={[first, next]} date={date}/>
       <small>Setoran dihitung bulanan dengan imbal hasil majemuk sesuai skenario.</small>
     </Card>
+    </div>
     <div className="two-col">
       <Card><h2>Uji keputusan besar</h2><MoneyField label="Pengeluaran hipotetis" initial={purchase} onValue={value => change('purchase', value)}/>
         {purchase > 0 && <p className="micro-result">{delay
@@ -256,7 +298,7 @@ export function SimulationPage({ state, date, financial, goal, setSection }) {
 export function LifePage({ state, edit, setSection }) {
   const total = state.focus.reduce((sum, weight) => sum + weight, 0);
   return <div className="page-stack"><Heading title="Peta Hidup"/>
-    <Card><div className="card-heading"><h2>Horison usia</h2><button className="button quiet" onClick={() => edit('phases')}><Plus size={16}/>Tambah fase</button></div>
+    <Card className="timeline-feature"><div className="card-heading"><h2>Linimasa usia</h2><button className="button quiet" onClick={() => edit('phases')}><Plus size={16}/>Tambah fase</button></div>
       <ol className="timeline">{[...state.phases].sort((a, b) => a.start - b.start).map(phase => <li key={phase.id}>
         <span className="tag">Usia {phase.start}–{phase.end}</span>
         <div><h3>{phase.name}</h3><p className="muted">{phase.detail}</p></div>
@@ -289,8 +331,8 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit }) {
     `${lesson.name} ${lesson.detail}`.toLowerCase().includes(search.trim().toLowerCase())
   ).sort((a, b) => b.date.localeCompare(a.date));
   return <div className="page-stack"><Heading title="Refleksi"/>
-    <Card><div className="card-heading"><div><h2>Ritual review mingguan</h2><small>{formatDate(currentWeek, shortDate)} – {formatDate(addDays(currentWeek, 6), shortDate)}</small></div>
-      <button className="button quiet" onClick={() => edit('reviews', review)}>{review ? 'Edit review' : 'Isi review'}<ChevronRight size={16}/></button>
+    <Card className="feature-card review-feature"><div className="card-heading"><div><h2>Tinjauan minggu ini</h2><small>{formatDate(currentWeek, shortDate)} – {formatDate(addDays(currentWeek, 6), shortDate)}</small></div>
+      <button className="button quiet" onClick={() => edit('reviews', review)}>{review ? 'Edit refleksi' : 'Isi refleksi'}<ChevronRight size={16}/></button>
     </div>
       <div className="review-grid">
         <div><h3>Kemenangan minggu ini</h3><p>{review?.win || '—'}</p></div>
@@ -314,7 +356,7 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit }) {
         <Field label="Filter bulan" type="month" value={month} onChange={event => setMonth(event.target.value)}/>
       </div>
       {archive.length ? archive.map(item => <div className="record" key={item.id}><div><strong>{item.name}</strong><small>{formatDate(item.date)}</small><p className="note-text">{item.detail}</p></div>
-        <EditButton onClick={() => edit('lessons', item)}/></div>) : <Empty>Tidak ada pelajaran yang cocok.</Empty>}
+        <EditButton onClick={() => edit('lessons', item)}/></div>) : <Empty action={state.lessons.length ? undefined : () => edit('lessons')} label="Tambah pelajaran">{state.lessons.length ? 'Tidak ada pelajaran yang cocok.' : 'Simpan pelajaran yang ingin kamu ingat kembali.'}</Empty>}
     </Card>
   </div>;
 }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { addDays, formatDate, integer } from './model';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Pencil, Plus, Sprout, Trash2, Undo2 } from 'lucide-react';
+import { addDays, addMonths, formatDate, integer, money } from './model';
 
 export function Card({ children, className = '' }) {
   return <section className={`card ${className}`}>{children}</section>;
@@ -16,16 +16,56 @@ export function EditButton({ onClick, label = 'Edit' }) {
 export function DeleteButton({ onClick, label }) {
   return <button className="button quiet icon-button" type="button" onClick={onClick} aria-label={label} title={label}><Trash2 size={16}/></button>;
 }
-export function Empty({ children }) {
-  return <p className="muted">{children}</p>;
+export function Empty({ children, action, label }) {
+  if (!action) return <p className="muted">{children}</p>;
+  return <div className="empty-state"><Sprout size={20} aria-hidden="true"/><p>{children}</p>
+    <button className="button quiet" onClick={action}>{label}</button>
+  </div>;
 }
 export function Metric({ label, value, detail, good }) {
   return <Card className="metric-card"><p className="muted">{label}</p>
     <strong className={good ? 'good' : undefined}>{value}</strong>{detail && <small>{detail}</small>}
   </Card>;
 }
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function AnimatedNumber({ value, format = money }) {
+  const [shown, setShown] = useState(() => reduced() ? value : 0);
+  const displayed = useRef(shown);
+  useEffect(() => {
+    const start = displayed.current;
+    const duration = motionDuration('--motion-progress');
+    if (!duration || start === value) {
+      displayed.current = value;
+      setShown(value);
+      return;
+    }
+    const begin = performance.now();
+    let frame;
+    const animate = now => {
+      const progress = Math.min(1, (now - begin) / duration);
+      displayed.current = start + (value - start) * (1 - Math.pow(1 - progress, 3));
+      setShown(displayed.current);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <><span className="sr-only">{format(value)}</span><span aria-hidden="true">{format(shown)}</span></>;
+}
+
 export function Progress({ value, max, label }) {
-  return <progress aria-label={label} max={max || 1} value={Math.max(0, Math.min(value, max))}/>;
+  const current = Math.max(0, Math.min(value, max));
+  const [ratio, setRatio] = useState(0);
+  useEffect(() => {
+    if (reduced()) return setRatio(max ? current / max : 0);
+    let frame;
+    const start = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setRatio(max ? current / max : 0)); });
+    return () => { cancelAnimationFrame(start); cancelAnimationFrame(frame); };
+  }, [current, max]);
+  return <div className="progress-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max || 1} aria-valuenow={current}>
+    <span className="progress-fill" style={{ transform: `scaleX(${ratio})` }}/>
+  </div>;
 }
 export function Field({ label, children, ...props }) {
   return <label className="field"><span>{label}</span>{children ?? <input {...props}/>}</label>;
@@ -50,29 +90,87 @@ export function MoneyField({ label, name, initial = 0, onValue, required = false
     }}/></Field>;
 }
 export const numberFrom = value => Number(String(value ?? '').replace(/\D/g, ''));
+function motionDuration(name) {
+  return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+}
+
 export function Dialog({ config, close }) {
   const ref = useRef(null);
+  const timer = useRef();
+  const closing = useRef(false);
+  const heading = useId();
   const [error, setError] = useState('');
-  useEffect(() => { ref.current.showModal(); }, []);
-  return <dialog ref={ref} aria-labelledby="dialog-heading" onCancel={close}>
-    <form onSubmit={event => {
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    dialog.querySelector('[data-initial-focus]')?.focus();
+    return () => { clearTimeout(timer.current); dialog.close(); };
+  }, []);
+  function dismiss(afterClose) {
+    if (closing.current) return;
+    closing.current = true;
+    const finish = () => { ref.current.close(); close(); afterClose?.(); };
+    const duration = motionDuration('--motion-exit');
+    if (!duration) return finish();
+    ref.current.dataset.closing = '';
+    timer.current = setTimeout(finish, duration);
+  }
+  return <dialog ref={ref} className={config.sheet ? 'sheet' : undefined} aria-labelledby={heading}
+    onCancel={event => { event.preventDefault(); dismiss(); }}
+    onClick={event => {
+      if (!config.sheet || event.target !== ref.current) return;
+      const bounds = ref.current.getBoundingClientRect();
+      if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) dismiss();
+    }}>
+    {config.sheet ? <>
+      <div className="card-heading"><h2 id={heading}>{config.title}</h2><button data-initial-focus className="button quiet" onClick={() => dismiss()}>Tutup</button></div>
+      {typeof config.content === 'function' ? config.content(dismiss) : config.content}
+    </> : <form onSubmit={event => {
       event.preventDefault();
+      if (closing.current) return;
       try {
-        if (config.save(Object.fromEntries(new FormData(event.currentTarget))) !== false) close();
+        if (config.save && config.save(Object.fromEntries(new FormData(event.currentTarget))) !== false) dismiss();
       } catch (error) { setError(error.message); }
     }}>
-      <h2 id="dialog-heading">{config.title}</h2>
+      <h2 id={heading}>{config.title}</h2>
       <div className="form-fields">{config.content}</div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
-        {config.remove && <DeleteButton label="Hapus catatan" onClick={() => {
-          if (window.confirm('Hapus catatan ini?') && config.remove() !== false) close();
-        }}/>}
-        <button className="button quiet" type="button" onClick={close}>Tutup</button>
-        {config.save && <button className="button primary" type="submit">{config.caption || 'Simpan'}</button>}
+        {config.remove && <DeleteButton label="Hapus catatan" onClick={config.remove}/>}
+        <button data-initial-focus={config.confirm ? '' : undefined} className="button quiet" type="button" onClick={() => dismiss()}>{config.confirm ? 'Batal' : 'Tutup'}</button>
+        {config.save && <button className={`button ${config.danger ? 'danger' : 'primary'}`} type="submit">{config.caption || 'Simpan'}</button>}
       </div>
-    </form>
+    </form>}
   </dialog>;
+}
+
+export function Toast({ message, undo, onDismiss }) {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const remaining = useRef(undo ? 10_000 : 5000);
+  const action = useRef(onDismiss);
+  action.current = onDismiss;
+  useEffect(() => {
+    if (closing || hover || focus) return;
+    const started = performance.now();
+    const timer = setTimeout(() => setClosing(true), remaining.current);
+    return () => {
+      clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (performance.now() - started));
+    };
+  }, [closing, hover, focus]);
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => action.current(), motionDuration('--motion-exit'));
+    return () => clearTimeout(timer);
+  }, [closing]);
+  return <div className="toast" data-closing={closing ? '' : undefined}
+    onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}
+    onFocus={() => setFocus(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false); }}>
+    <p role="status">{message}</p>
+    {undo && !closing && <button className="button primary" onClick={() => { undo(); setClosing(true); }}><Undo2 size={16}/>Urungkan</button>}
+  </div>;
 }
 export function Calendar({ date, counts, days }) {
   return <div className={days === 7 ? 'week-calendar' : 'heatmap'}>
@@ -86,24 +184,66 @@ export function Calendar({ date, counts, days }) {
   </div>;
 }
 
-export function GrowthChart({ points, scenario }) {
-  const width = 640, height = 230, left = 77, top = 16, bottom = 191, right = width - 16;
-  const max = Math.max(1, ...points, ...scenario);
+export function GrowthChart({ points, scenario, targets, milestones, date }) {
+  const [month, setMonth] = useState(null);
+  const width = 640, height = 230, left = 77, top = 16, bottom = 191, right = width - 24;
+  const last = points.length - 1;
+  const selected = month === null ? null : Math.min(month, last);
+  const max = Math.max(1, ...points, ...scenario, ...targets);
   const min = Math.min(0, ...points, ...scenario);
-  const x = month => left + month / Math.max(1, points.length - 1) * (right - left);
+  const x = index => left + index / Math.max(1, last) * (right - left);
   const y = amount => bottom - (amount - min) / (max - min) * (bottom - top);
   const path = values => values.map((value, index) => `${x(index)},${y(value)}`).join(' ');
+  const compact = amount => Math.abs(amount) >= 1e6 ? `Rp ${integer.format(Math.round(amount / 1e6))} jt` : money(Math.round(amount));
+  function showAt(event) {
+    const svg = event.currentTarget.querySelector('svg');
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    setMonth(Math.max(0, Math.min(last, Math.round((point.x - left) / (right - left) * last))));
+  }
   return <figure className="growth-chart">
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Grafik proyeksi saldo per bulan, dengan dan tanpa pengeluaran besar">
-      {[0, .25, .5, .75, 1].map(fraction => min + (max - min) * fraction).map(amount => <g key={amount}>
-        <line className="chart-grid" x1={left} x2={right} y1={y(amount)} y2={y(amount)}/>
-        <text x={left - 9} y={y(amount) + 4} textAnchor="end">{Math.abs(amount) >= 1e6 ? `Rp ${integer.format(Math.round(amount / 1e6))} jt` : `Rp ${integer.format(Math.round(amount))}`}</text>
-      </g>)}
-      {[...new Set([0, Math.round((points.length - 1) / 2), points.length - 1])].map(month =>
-        <text key={month} x={x(month)} y={bottom + 24} textAnchor="middle">{month} bln</text>)}
-      {scenario.length > 0 && <polyline className="chart-scenario" points={path(scenario)}/>}
-      <polyline className="chart-base" points={path(points)}/>
-    </svg>
-    <figcaption><span>Proyeksi dasar</span>{scenario.length > 0 && <span className="scenario-legend">Dengan pembelian</span>}</figcaption>
+    <div className="chart-plot" tabIndex={0} role="group" aria-label="Grafik proyeksi saldo. Gunakan panah kiri dan kanan untuk melihat saldo per bulan."
+      onPointerMove={event => { if (event.pointerType === 'mouse') showAt(event); }}
+      onPointerLeave={event => { if (event.pointerType === 'mouse') setMonth(null); }}
+      onClick={showAt}
+      onBlur={() => setMonth(null)}
+      onKeyDown={event => {
+        if (event.key === 'Escape') return setMonth(null);
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === 'Home') return setMonth(0);
+        if (event.key === 'End') return setMonth(last);
+        setMonth(Math.max(0, Math.min(last, (selected ?? (event.key === 'ArrowRight' ? -1 : last + 1)) + (event.key === 'ArrowRight' ? 1 : -1))));
+      }}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Grafik proyeksi saldo per bulan, dengan dan tanpa pengeluaran besar">
+        {[0, .25, .5, .75, 1].map(fraction => min + (max - min) * fraction).map(amount => <g key={amount}>
+          <line className="chart-grid" x1={left} x2={right} y1={y(amount)} y2={y(amount)}/>
+          <text x={left - 9} y={y(amount) + 4} textAnchor="end">{compact(amount)}</text>
+        </g>)}
+        {[...new Set([0, Math.round(last / 2), last])].map(index =>
+          <text key={index} x={x(index)} y={bottom + 24} textAnchor="middle">{index} bln</text>)}
+        {[...new Set(targets)].map(target => <line className="chart-target" key={target} x1={left} x2={right} y1={y(target)} y2={y(target)}><title>Target {money(target)}</title></line>)}
+        {scenario.length > 0 && <polyline className="chart-scenario" points={path(scenario)}/>}
+        <polyline className="chart-base" points={path(points)}/>
+        {milestones.map((milestone, index) => milestone && milestone.months <= last && <circle key={index}
+          className="chart-achievement" r={5} cx={x(milestone.months)} cy={y(points[milestone.months])}>
+          <title>Target {money(targets[index])} tercapai {formatDate(milestone.date)}</title>
+        </circle>)}
+        {selected !== null && <g>
+          <line className="chart-cursor" x1={x(selected)} x2={x(selected)} y1={top} y2={bottom}/>
+          <circle className="chart-achievement" r={5} cx={x(selected)} cy={y(points[selected])}/>
+        </g>}
+      </svg>
+    </div>
+    {selected !== null && <div className="chart-tooltip" role="status" aria-label="Detail proyeksi">
+      <strong>{formatDate(addMonths(date, selected))}</strong>
+      <span>Proyeksi dasar: {money(Math.round(points[selected]))}</span>
+      {scenario.length > 0 && <span>Dengan pembelian: {money(Math.round(scenario[selected]))}</span>}
+      {milestones.map((milestone, index) => milestone?.months === selected && <span key={index}>Target {money(targets[index])} tercapai</span>)}
+    </div>}
+    <figcaption><span>Proyeksi dasar</span>{scenario.length > 0 && <span className="scenario-legend">Dengan pembelian</span>}
+      <span className="target-legend">Target {targets.map(money).join(' / ')}</span>
+    </figcaption>
   </figure>;
 }

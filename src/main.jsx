@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Footprints,
-  House, LogOut, Moon, NotebookPen, ShieldCheck, Sun, Upload, Wallet } from 'lucide-react';
+  Ellipsis, House, LogOut, Moon, NotebookPen, ShieldCheck, Sun, Upload, Wallet } from 'lucide-react';
 import { activity, finances, formatDate, initialState, isDone, plan, readBackup, sampleData, today, uid } from './model';
 import { DreamsPage, FinancePage, LifePage, ReflectionPage, SimulationPage, StepsPage, TodayPage } from './pages';
 import { editorConfig } from './editors';
-import { Dialog } from './ui';
+import { Dialog, Toast } from './ui';
 import './styles.css';
 
 const { account, owner } = document.body.dataset;
@@ -30,7 +30,7 @@ function load() {
   }
 }
 
-function Backup({ state, commit, close, notify }) {
+function Backup({ state, replaceState, close, notify, ask }) {
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -45,18 +45,32 @@ function Backup({ state, commit, close, notify }) {
     if (!file) return;
     try {
       const restored = readBackup(JSON.parse(await file.text()));
-      if (window.confirm('Ganti data Langkah di browser ini dengan isi cadangan?') && commit(restored)) {
-        close();
-        notify('Cadangan dipulihkan.');
-      }
+      replaceData({
+        title: 'Pulihkan cadangan?',
+        message: 'Cadangan ini akan mengganti data Langkah yang tersimpan di browser.',
+        caption: 'Pulihkan data',
+        data: restored,
+        success: 'Cadangan dipulihkan.'
+      });
     } catch { notify('File cadangan tidak valid.'); }
   }
-  function replace(withSample) {
-    if (!window.confirm(withSample ? 'Ganti data saat ini dengan data contoh?' : 'Kosongkan seluruh catatan Langkah di browser ini?')) return;
-    if (commit(withSample ? sampleData() : initialState())) {
+  function replaceData({ title, message, caption, data, success }) {
+    ask({ title, message, caption, run: () => {
+      if (!replaceState(data)) return false;
       close();
-      notify(withSample ? 'Data contoh dimuat.' : 'Data dikosongkan.');
-    }
+      notify(success);
+      return true;
+    }});
+  }
+  function replace(withSample) {
+    replaceData({
+      title: withSample ? 'Muat data contoh?' : 'Kosongkan data?',
+      message: withSample ? 'Data contoh akan mengganti data Langkah yang tersimpan di browser.'
+        : 'Seluruh catatan Langkah di browser ini akan dihapus. Unduh cadangan jika ingin menyimpannya.',
+      caption: withSample ? 'Muat contoh' : 'Kosongkan data',
+      data: withSample ? sampleData() : initialState(),
+      success: withSample ? 'Data contoh dimuat.' : 'Data dikosongkan.'
+    });
   }
   return <>
     <p>Unduh cadangan JSON sebelum memindahkan, mengganti, atau mengosongkan data di browser ini.</p>
@@ -73,16 +87,19 @@ function App() {
   const current = useRef(state);
   const [tab, setTab] = useState(0);
   const [dialog, setDialog] = useState(null);
-  const [notice, setNotice] = useState(loaded.warning || '');
+  const [confirmation, setConfirmation] = useState(null);
+  const [more, setMore] = useState(false);
+  const [notices, setNotices] = useState(() => loaded.warning ? [{ id: uid(), message: loaded.warning }] : []);
   const [date, setDate] = useState(today);
-  const timer = useRef(null);
+  const pageRef = useRef(null);
+  const moveFocus = useRef(false);
 
   useEffect(() => {
     if (loaded.migrate) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(loaded.state));
         localStorage.removeItem('langkah.v1');
-      } catch { setNotice('Migrasi data belum tersimpan. Unduh cadangan jika ruang browser penuh.'); }
+      } catch { notify('Migrasi data belum tersimpan. Unduh cadangan jika ruang browser penuh.'); }
     }
     const refresh = event => {
       if (event?.persisted && account) location.reload();
@@ -93,7 +110,7 @@ function App() {
       try {
         current.current = readBackup(JSON.parse(event.newValue));
         setState(current.current);
-      } catch { setNotice('Perubahan dari tab lain tidak dapat dibaca.'); }
+      } catch { notify('Perubahan dari tab lain tidak dapat dibaca.'); }
     };
     window.addEventListener('pageshow', refresh);
     window.addEventListener('storage', sync);
@@ -102,7 +119,6 @@ function App() {
       window.removeEventListener('pageshow', refresh);
       window.removeEventListener('storage', sync);
       clearInterval(tick);
-      clearTimeout(timer.current);
     };
   }, [loaded]);
 
@@ -110,16 +126,34 @@ function App() {
     document.documentElement.classList.toggle('dark', state.dark);
   }, [state.dark]);
 
-  function notify(message) {
-    setNotice(message);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setNotice(''), 5000);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    const heading = pageRef.current.querySelector('h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, [tab]);
+
+  function notify(message, undo) {
+    setNotices(previous => [...previous.filter(item => item.undo), { id: uid(), message, undo }]);
+  }
+  function selectTab(index) {
+    if (index !== tab) {
+      moveFocus.current = true;
+      setTab(index);
+    }
+    window.scrollTo(0, 0);
   }
   function commit(next) {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); }
     catch { notify('Perubahan belum tersimpan. Penyimpanan browser tidak tersedia atau penuh.'); return false; }
     current.current = next;
     setState(next);
+    return true;
+  }
+  function replaceState(next) {
+    if (!commit(next)) return false;
+    setNotices([]);
     return true;
   }
   function setSection(section, value) {
@@ -135,12 +169,45 @@ function App() {
       : [...list, { ...item, id: uid() }];
     return setSection(section, next);
   }
-  function remove(section, id) {
-    return setSection(section, current.current[section].filter(item => item.id !== id));
+  function ask(config) {
+    setConfirmation(config);
+  }
+  function remove(section, id, afterRemove) {
+    ask({
+      title: 'Hapus catatan?',
+      message: section === 'steps' ? 'Langkah dan riwayat penyelesaiannya akan dihapus.' : 'Catatan ini akan dihapus dari Langkah.',
+      caption: 'Hapus',
+      run: () => {
+        const list = current.current[section];
+        const position = list.findIndex(item => item.id === id);
+        if (position < 0) return true;
+        const item = list[position];
+        if (!setSection(section, list.filter(entry => entry.id !== id))) return false;
+        afterRemove?.();
+        notify('Catatan dihapus.', () => {
+          const latest = current.current[section];
+          if (latest.some(entry => entry.id === id || (section === 'reviews' && entry.date === item.date))) {
+            notify('Catatan tidak dipulihkan karena sudah ada entri untuk catatan tersebut.');
+            return;
+          }
+          const restored = [...latest];
+          restored.splice(position, 0, item);
+          if (setSection(section, restored)) notify('Catatan dipulihkan.');
+        });
+        return true;
+      }
+    });
   }
   function edit(section, item = current.current[section] && !Array.isArray(current.current[section]) ? current.current[section] : {}) {
     const value = section === 'opening' ? current.current.opening : item;
-    setDialog(editorConfig(section, value, date, { update, remove, setSection }));
+    const config = editorConfig(section, value, date, {
+      update, remove: (list, id) => remove(list, id, () => setDialog(null)), setSection
+    });
+    setDialog({ ...config, save: values => {
+      const saved = config.save(values);
+      if (saved !== false) notify('Perubahan tersimpan.');
+      return saved;
+    }});
   }
   function toggle(step) {
     if (step.date && step.date > date) {
@@ -156,30 +223,55 @@ function App() {
   const financial = finances(state, date), counts = activity(state.steps);
   const goal = plan(state.profile, financial.balances[0], financial.allocated, date);
   const Page = navigation[tab][2];
+  const primary = [0, 2, 3];
+  const secondary = [1, 4, 5, 6];
+  const menuButton = (index, onClick, className) => {
+    const [label, Icon] = navigation[index];
+    return <button className={className} key={label} aria-current={tab === index ? 'page' : undefined}
+      onClick={onClick}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>;
+  };
+  const accountActions = className => <>
+    {isOwner && <a className={className} href="/akses"><ShieldCheck size={17}/>Kelola akses</a>}
+    {account && <form action="/api/access?action=logout" method="post"><button className={className} type="submit"><LogOut size={17}/>Keluar</button></form>}
+    <button className={className} onClick={() => setSection('dark', !state.dark)} aria-pressed={state.dark}>
+      {state.dark ? <Sun size={17}/> : <Moon size={17}/>}Mode tampilan
+    </button>
+  </>;
   return <div className="layout">
     <aside className="sidebar">
-      <button className="app-logo" onClick={() => { setTab(0); window.scrollTo(0, 0); }}><span><ArrowUpRight size={23}/></span>Langkah</button>
+      <button className="app-logo" onClick={() => selectTab(0)}><span><ArrowUpRight size={23}/></span>Langkah</button>
       <nav aria-label="Menu utama">
-        {navigation.map(([label, Icon], index) => <button key={label} aria-current={tab === index ? 'page' : undefined}
-          onClick={() => { setTab(index); window.scrollTo(0, 0); }}><Icon size={19}/><span>{label}</span></button>)}
+        {navigation.map((_, index) => menuButton(index, () => selectTab(index)))}
       </nav>
-      <div className="sidebar-footer">
-        {isOwner && <a href="/akses"><ShieldCheck size={17}/>Kelola akses</a>}
-        {account && <form action="/api/access?action=logout" method="post"><button type="submit"><LogOut size={17}/>Keluar</button></form>}
-        <button onClick={() => setSection('dark', !state.dark)} aria-pressed={state.dark}>
-          {state.dark ? <Sun size={17}/> : <Moon size={17}/>}Mode tampilan
-        </button>
-      </div>
+      <div className="sidebar-footer">{accountActions()}</div>
     </aside>
+    <nav className="mobile-nav" aria-label="Menu utama">
+      {primary.map(index => menuButton(index, () => selectTab(index)))}
+      <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more}
+        aria-current={secondary.includes(tab) ? 'page' : undefined}><Ellipsis size={20} aria-hidden="true"/>Lainnya</button>
+    </nav>
     <main className="content">
       <header className="topbar"><time dateTime={date}><CalendarDays size={17}/>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
         <button className="button quiet" onClick={() => setDialog({ title: 'Cadangan data', backup: true })}><Download size={16}/>Cadangan data</button>
       </header>
-      <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection }}/>
+      <div className="page-entry" key={tab} ref={pageRef}>
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection }}/>
+      </div>
     </main>
-    {dialog && <Dialog config={dialog.backup ? { ...dialog, content: <Backup {...{ state, commit, notify }} close={() => setDialog(null)}/> } : dialog}
+    {more && <Dialog close={() => setMore(false)} config={{
+      title: 'Lainnya', sheet: true, content: dismiss => <div className="sheet-menu">
+        {secondary.map(index => menuButton(index, () => dismiss(() => selectTab(index)), 'button quiet'))}
+        <hr/>{accountActions('button quiet')}
+      </div>
+    }}/>}
+    {dialog && <Dialog config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
       close={() => setDialog(null)}/>}
-    <div className="notice" role="status">{notice}</div>
+    {confirmation && <Dialog config={{
+      title: confirmation.title, caption: confirmation.caption, content: <p>{confirmation.message}</p>,
+      confirm: true, danger: true, save: confirmation.run
+    }} close={() => setConfirmation(null)}/>}
+    <div className="toast-stack">{notices.map(item => <Toast key={item.id} message={item.message} undo={item.undo}
+      onDismiss={() => setNotices(previous => previous.filter(notice => notice.id !== item.id))}/>)}</div>
   </div>;
 }
 

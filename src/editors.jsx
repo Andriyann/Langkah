@@ -86,7 +86,7 @@ const editors = {
     parse: form => ({ name: required(form.name) })
   },
   reviews: {
-    title: 'Review mingguan',
+    title: 'Refleksi mingguan',
     fields: (item, date) => <>
       <Field label="Minggu yang ditinjau" name="date" type="date" defaultValue={item.date || weekStart(date)} max={date} required/>
       <TextArea label="Kemenangan minggu ini" name="win" defaultValue={item.win} maxLength={2000} required/>
