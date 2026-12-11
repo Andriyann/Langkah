@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Target } from 'lucide-react';
 import { addDays, addMonths, formatDate, integer, money } from './model';
-import { periodFor, shiftPeriod, summarizeFinance } from './finance-model';
+import { MAIN_GOAL_ID, periodFor, shiftPeriod, summarizeFinance } from './finance-model';
 import { transactionImpact, transactionLabels } from './finance-actions';
 import { financialHealth, reportFor, transactionsCsv } from './finance-report';
-import { Card, Empty, Metric, Progress } from './ui';
+import { GoalCompletion } from './finance-motion-ui';
+import { AnimatedNumber, Card, Empty, Metric, Progress } from './ui';
 
 const shortDate = { day: 'numeric', month: 'short', year: 'numeric' };
 const compactDate = { day: 'numeric', month: 'short' };
@@ -62,7 +63,7 @@ function RecentActivity({ rows, selected, viewTransactions, viewEntry, indexes }
   </Card>;
 }
 
-export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry }) {
+export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry, goalFlash }) {
   const [selected, setSelected] = useState('');
   const { finance, profile } = state;
   const activity = useMemo(() => {
@@ -81,17 +82,17 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
   const archive = finance.legacyArchive;
   return <>
     <Card className="feature-card report-overview">
-      <div className="card-heading"><div><h2>Total saldo dompet</h2><strong className="metric-value">{money(financial.walletTotal)}</strong>
+      <div className="card-heading"><div><h2>Total saldo dompet</h2><strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
         <small>{periodLabel(financial.currentPeriod)}</small></div>
-        <div><h3>Budget harian yang tersisa</h3><strong className="report-large">{money(financial.budget.dailyRemaining ?? 0)} / hari</strong>
+        <div><h3>Budget harian yang tersisa</h3><strong className="report-large"><AnimatedNumber value={financial.budget.dailyRemaining ?? 0}/> / hari</strong>
           <small>{financial.budget.daysLeft} hari tersisa, termasuk hari ini</small></div>
       </div>
       {financial.budget.spendable < 0 && <p role="status">Anggaran belanja terlampaui {money(-financial.budget.spendable)}.</p>}
     </Card>
     <div className="report-metrics">
-      <Metric label="Pemasukan periode ini" value={money(financial.income)}/>
-      <Metric label="Pengeluaran periode ini" value={money(financial.expense)}/>
-      <Metric label="Yang ditabung" value={money(financial.saved)}/>
+      <Metric label="Pemasukan periode ini" value={<AnimatedNumber value={financial.income}/>}/>
+      <Metric label="Pengeluaran periode ini" value={<AnimatedNumber value={financial.expense}/>}/>
+      <Metric label="Yang ditabung" value={<AnimatedNumber value={financial.saved}/>}/>
       <Metric label="Rasio menabung" value={percent(financial.rate)} good={financial.rate >= 50}/>
     </div>
     <div className="two-col">
@@ -110,7 +111,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
       </Card>
       <Card><div className="card-heading"><h2><Target size={17} aria-hidden="true"/>Tujuan utama</h2>
         <button className="button quiet" onClick={viewWealth}>Lihat tujuan<ChevronRight size={16}/></button></div>
-        <strong>{profile.name}</strong>
+        <div className="record-actions"><strong>{profile.name}</strong><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/></div>
         <p className="goal-number">{money(financial.mainGoalBalance)} <small>/ {money(profile.target)}</small></p>
         <Progress value={financial.mainGoalBalance} max={profile.target} label="Progres tujuan utama"/>
         <p className="muted">Sisa {money(goal.gap)}{goal.due && ` · Tenggat ${formatDate(goal.due, shortDate)}`}</p>
@@ -133,7 +134,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
   </>;
 }
 
-const colors = ['#5f8c1e', '#438064', '#9b6dba', '#ba772a', '#3e81b7', '#b45166', '#759751', '#74969e'];
+const seriesColor = index => `var(--finance-series-${index + 1})`;
 function Breakdown({ title, amounts }) {
   const [chosen, setChosen] = useState(0);
   const all = [...amounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'id'));
@@ -152,7 +153,7 @@ function Breakdown({ title, amounts }) {
             const offset = -cursor;
             cursor += share;
             return <circle key={`${i}-${name}`} data-active={i === index} cx="50" cy="50" r="38" fill="none" strokeWidth="12"
-              stroke={colors[i]} strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={offset} pathLength="100"
+              stroke={seriesColor(i)} strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={offset} pathLength="100"
               transform="rotate(-90 50 50)" onPointerEnter={() => setChosen(i)} onClick={() => setChosen(i)}>
               <title>{name}: {money(amount)} ({percent(share)})</title>
             </circle>;
@@ -164,7 +165,7 @@ function Breakdown({ title, amounts }) {
       </div>
       <ul className="report-chart-legend">{display.map(([name, amount], i) => <li key={`${i}-${name}`}>
         <button className="finance-row" aria-pressed={i === index} onFocus={() => setChosen(i)} onClick={() => setChosen(i)}>
-          <span className="report-swatch" style={{ backgroundColor: colors[i] }} aria-hidden="true"/>
+          <span className="report-swatch" style={{ backgroundColor: seriesColor(i) }} aria-hidden="true"/>
           <span>{name}</span><strong>{money(amount)}</strong>
         </button>
       </li>)}</ul>
@@ -182,14 +183,14 @@ function ReportMetrics({ report }) {
   const labels = [['income', 'Pemasukan'], ['expense', 'Pengeluaran']];
   const delta = report.rate !== null && report.oldRate !== null ? report.rate - report.oldRate : null;
   return <div className="report-metrics">
-    <Card className="metric-card"><p className="muted">Yang ditabung</p><strong>{money(report.saved)}</strong>
+    <Card className="metric-card"><p className="muted">Yang ditabung</p><strong><AnimatedNumber value={report.saved}/></strong>
       <ValueDelta change={report.changes.saved} previous={report.previous?.saved}/></Card>
     <Card className="metric-card"><p className="muted">Rasio menabung</p><strong>{percent(report.rate)}</strong>
       {delta !== null && <small>{delta > 0 ? '+' : ''}{percentages.format(delta)} poin persentase dari {percent(report.oldRate)}</small>}
       {report.rate === null && <small>Belum ada pemasukan.</small>}
     </Card>
     {labels.map(([key, title]) => <Card key={key} className="metric-card"><p className="muted">{title}</p>
-      <strong>{money(report[key])}</strong><ValueDelta change={report.changes[key]} previous={report.previous?.[key]}/></Card>)}
+      <strong><AnimatedNumber value={report[key]}/></strong><ValueDelta change={report.changes[key]} previous={report.previous?.[key]}/></Card>)}
   </div>;
 }
 
@@ -203,7 +204,7 @@ function Trend({ items }) {
       {items.map(item => <button key={item.start} className="report-trend-day" aria-pressed={current?.start === item.start}
         aria-label={periodLabel(item)} onClick={() => setSelected(item.start)} onFocus={() => setSelected(item.start)}>
         <div className="report-trend-bars" aria-hidden="true">{labels.map(([key]) => <span key={key}
-          data-series={key} style={{ height: `${item[key] / max * 100}%` }}/>)}</div>
+          data-series={key} style={{ '--trend-height': `${item[key] / max * 100}%` }}/>)}</div>
         <small>{formatDate(item.start, compactDate)}</small>
       </button>)}
     </div></div>

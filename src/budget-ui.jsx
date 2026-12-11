@@ -5,7 +5,7 @@ import { addDays, formatDate, money, uid } from './model';
 import { budgetFor, CATEGORY_ICONS, periodFor, schedulePeriodRule, shiftPeriod, summarizeBudget } from './finance-model';
 import { archiveBudgetSubcategory, renameBudgetCategory, saveBudgetPlan, saveBudgetSubcategory } from './budget-actions';
 import { decodeDestination, destinationKey, destinationName, goalName, useMobile } from './finance-ui';
-import { Card, EditButton, Empty, Field, MoneyField, Progress, Select, numberFrom } from './ui';
+import { AnimatedNumber, Card, EditButton, Empty, Field, MoneyField, Progress, Select, numberFrom } from './ui';
 
 const iconOptions = {
   wallet: ['Dompet', Wallet], shopping: ['Belanja', ShoppingBag], home: ['Rumah', Home],
@@ -212,7 +212,7 @@ export function BudgetPage({ state, financial, date, workspace }) {
       </div>
     </Card>
     <Card className="feature-card budget-hero">
-      <div className="card-heading"><div><h2>Sisa anggaran</h2><strong className="metric-value">{money(summary.budgetRemaining)}</strong></div>
+      <div className="card-heading"><div><h2>Sisa anggaran</h2><strong className="metric-value"><AnimatedNumber value={summary.budgetRemaining}/></strong></div>
         <button className="button primary" onClick={() => openPlan(workspace, finance, period)}><Settings2 size={17}/>Atur budget</button></div>
       <BudgetMetrics value={{ budgeted: summary.budgeted, remaining: summary.budgetRemaining,
         spent: summary.budgeted - summary.budgetRemaining }} title="periode"/>

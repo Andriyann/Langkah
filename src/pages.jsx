@@ -10,6 +10,8 @@ import {
 } from './ui';
 import { FinanceNavigation, TransactionsPage, WalletPage } from './finance-ui';
 import { BudgetPage } from './budget-ui';
+import { MAIN_GOAL_ID } from './finance-model';
+import { GoalCompletion } from './finance-motion-ui';
 import { WealthPage } from './wealth-ui';
 import { FinanceOverview, ReportPage } from './finance-report-ui';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
@@ -80,7 +82,7 @@ function QuickStep({ save }) {
   </div>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth, goalFlash }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -147,7 +149,8 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading">Impianmu</h2>
     <Card>
       <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div>
-        <div className="record-actions"><EditButton onClick={() => edit('profile')}/>
+        <div className="record-actions"><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/>
+          <EditButton onClick={() => edit('profile')}/>
           <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div></div>
       <div className="goal-progress-heading"><p className="goal-number"><AnimatedNumber value={balance} opening={opening} introOnly/> <small>/ {money(state.profile.target)}</small></p>
         <ProgressRing value={balance} max={state.profile.target} opening={opening}/>
@@ -162,7 +165,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
   </div>;
 }
 
-export function DreamsPage({ state, date, financial, goal, edit, update, showWealth }) {
+export function DreamsPage({ state, date, financial, goal, edit, update, showWealth, goalFlash }) {
   const balance = financial.mainGoalBalance;
   const milestones = [
     [25_000_000, 'Fondasi & Dana Darurat'], [50_000_000, 'Momentum Awal'], [100_000_000, 'Setengah Jalan'],
@@ -171,7 +174,8 @@ export function DreamsPage({ state, date, financial, goal, edit, update, showWea
   return <div className="page-stack">
     <Heading title="Impian"/>
     <Card className="feature-card"><div className="card-heading"><h2>{state.profile.name}</h2>
-      <div className="record-actions"><EditButton onClick={() => edit('profile')}/>
+      <div className="record-actions"><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/>
+        <EditButton onClick={() => edit('profile')}/>
         <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div>
     </div>
       <p className="goal-number"><AnimatedNumber value={balance}/> <small>/ {money(state.profile.target)}</small></p>
@@ -261,7 +265,7 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
 }
 
 export function FinancePage({ state, financial, date, goal, financeWorkspace, recordTransaction,
-  recordAllocation, goPage, financeTab: tab, setFinanceTab: setTab, downloadCsv, exportBackup }) {
+  recordAllocation, goPage, goalFlash, financeTab: tab, setFinanceTab: setTab, downloadCsv, exportBackup }) {
   const [transactionView, setTransactionView] = useState(null);
   function menu(next) {
     if (next === 'Transaksi' && tab !== next) setTransactionView(null);
@@ -275,12 +279,12 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
     <Heading title="Keuangan"/>
     <FinanceNavigation value={tab} select={menu} record={recordTransaction}/>
     {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions }}
-      viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} viewBudget={() => setTab('Budget')}/>}
+      viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewBudget={() => setTab('Budget')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
       workspace={financeWorkspace} record={recordTransaction} initialView={transactionView}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
-    {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage }} mainPlan={goal} workspace={financeWorkspace}/>}
+    {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage, goalFlash }} mainPlan={goal} workspace={financeWorkspace}/>}
     {tab === 'Laporan' && <ReportPage {...{ state, financial, date, downloadCsv, exportBackup }}/>}
   </div>;
 }

@@ -319,3 +319,19 @@ assert.equal(csv.includes('2026-11-10'), false);
 assert.equal(csv.includes('2026-12-12'), false);
 assert.ok(csv.endsWith('\r\n'));
 console.log('✓ Laporan: pembanding, tren, rata-rata dan hari terboros, skor kesehatan, batas periode, dan CSV aman untuk spreadsheet.');
+
+const { allocationPath, completedGoals } = await import('../src/finance-motion.js');
+assert.equal(allocationPath({ ...initialState(), finance }, 'transfer', date), null);
+assert.equal(allocationPath({ ...initialState(), finance }, 'goal', addDays(date, -1)), null);
+const pathState = { ...initialState(), finance };
+assert.deepEqual(allocationPath(pathState, 'goal', date), {
+  id: 'goal', amount: 250, wallet: 'wallet-a', category: 'Setoran impian',
+  target: pathState.profile.name, kind: 'goal'
+});
+assert.equal(allocationPath(pathState, 'asset', date).target, 'Dana darurat');
+const goalSnapshot = { ...primaryChanged, profile: { ...primaryChanged.profile, target: 450 } };
+assert.deepEqual(completedGoals(goalSnapshot, finances(goalSnapshot, date).goals), [
+  { id: MAIN_GOAL_ID, name: goalSnapshot.profile.name, archived: false }
+]);
+assert.deepEqual(completedGoals(primaryChanged, finances(primaryChanged, date).goals), []);
+console.log('✓ Motion: jalur alokasi bersumber dari transaksi yang sudah tercatat; status tujuan memakai saldo dan target aktual.');

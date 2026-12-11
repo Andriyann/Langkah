@@ -4,7 +4,8 @@ import { formatDate, integer, money, uid } from './model';
 import { ASSET_KINDS, MAIN_GOAL_ID } from './finance-model';
 import { goalName, useMobile } from './finance-ui';
 import { addValuation, removeValuation, saveAdditionalGoal, saveAsset, savePrimaryGoal, setWealthArchived } from './wealth-actions';
-import { Card, DeleteButton, EditButton, Empty, Field, MoneyField, Progress, Select, TextArea, numberFrom } from './ui';
+import { GoalCompletion } from './finance-motion-ui';
+import { AnimatedNumber, Card, DeleteButton, EditButton, Empty, Field, MoneyField, Progress, Select, TextArea, numberFrom } from './ui';
 
 const assetLabels = {
   'term-savings': 'Tabungan berjangka', gold: 'Emas', securities: 'Saham, reksa dana, atau kripto',
@@ -119,11 +120,14 @@ function ValuationHistory({ asset, confirm, change }) {
   </section>;
 }
 
-function GoalProgress({ goal, record, balance, due }) {
+function GoalProgress({ goal, record, balance, due, goalFlash }) {
   return <>
-    <div className="card-heading"><h2>{record.name}</h2>{goal.id === MAIN_GOAL_ID && <span className="tag">Impian utama</span>}</div>
+    <div className="card-heading"><h2>{record.name}</h2><div className="record-actions">
+      {goal.id === MAIN_GOAL_ID && <span className="tag">Impian utama</span>}
+      <GoalCompletion id={goal.id} achieved={balance >= record.target} flash={goalFlash}/>
+    </div></div>
     {record.why && <p className="muted wealth-why">{record.why}</p>}
-    <p className="goal-number"><span>{money(balance)}</span> <small>/ {money(record.target)}</small></p>
+    <p className="goal-number"><span><AnimatedNumber value={balance}/></span> <small>/ {money(record.target)}</small></p>
     <Progress value={balance} max={record.target} label={`Progres ${record.name}`}/>
     <dl className="wealth-metrics">
       <div><dt>Sisa target</dt><dd>{money(Math.max(0, record.target - balance))}</dd></div>
@@ -132,12 +136,12 @@ function GoalProgress({ goal, record, balance, due }) {
   </>;
 }
 
-function GoalDetail({ item, state, financial, mainPlan, indexes, actions }) {
+function GoalDetail({ item, state, financial, mainPlan, indexes, actions, goalFlash }) {
   const primary = item.id === MAIN_GOAL_ID;
   const record = primary ? state.profile : item;
   const balance = financial.goals.get(item.id);
   return <div className="finance-detail wealth-detail">
-    <GoalProgress goal={item} {...{ record, balance }} due={primary ? mainPlan.due : item.due}/>
+    <GoalProgress goal={item} {...{ record, balance }} due={primary ? mainPlan.due : item.due} goalFlash={goalFlash}/>
     <dl className="wealth-metrics">
       <div><dt>Saldo awal</dt><dd>{money(item.openingBalance)}</dd></div>
       <div><dt>Total alokasi masuk</dt><dd>{money(balance - item.openingBalance)}</dd></div>
@@ -160,7 +164,7 @@ function AssetDetail({ item, financial, indexes, actions }) {
     <div className="card-heading"><div><h2>{item.name}</h2><small>{assetLabels[item.kind]}</small></div>
       {item.archivedOn && <span className="tag">Arsip</span>}</div>
     <div><small>{current.valuation ? 'Nilai aset' : 'Nilai berdasarkan modal'}</small>
-      <strong className="finance-detail-amount">{money(current.value)}</strong>
+      <strong className="finance-detail-amount"><AnimatedNumber value={current.value}/></strong>
       {current.valuation && <small>Penilaian terakhir {formatDate(current.valuation.date, shortDate)}</small>}</div>
     <dl className="wealth-metrics">
       <div><dt>Modal awal</dt><dd>{money(item.openingCapital)}</dd></div>
@@ -181,7 +185,7 @@ function AssetDetail({ item, financial, indexes, actions }) {
   </div>;
 }
 
-export function WealthPage({ state, date, financial, mainPlan, workspace, recordAllocation, goPage }) {
+export function WealthPage({ state, date, financial, mainPlan, workspace, recordAllocation, goPage, goalFlash }) {
   const { finance, profile } = state;
   const [type, setType] = useState('goal');
   const [selected, setSelected] = useState('');
@@ -218,7 +222,7 @@ export function WealthPage({ state, date, financial, mainPlan, workspace, record
       confirm: config => after(() => workspace.confirm(config)),
       change: workspace.change
     };
-    return type === 'goal' ? <GoalDetail {...{ item, state, financial, mainPlan, indexes, actions }}/>
+    return type === 'goal' ? <GoalDetail {...{ item, state, financial, mainPlan, indexes, actions, goalFlash }}/>
       : <AssetDetail {...{ item, financial, indexes, actions }}/>;
   }
   function choose(item) {
@@ -238,7 +242,7 @@ export function WealthPage({ state, date, financial, mainPlan, workspace, record
   }
   return <>
     <Card className="feature-card wealth-hero">
-      <GoalProgress goal={mainGoal} record={profile} balance={financial.mainGoalBalance} due={mainPlan.due}/>
+      <GoalProgress goal={mainGoal} record={profile} balance={financial.mainGoalBalance} due={mainPlan.due} goalFlash={goalFlash}/>
       <div className="record-actions">
         <button className="button primary" onClick={() => recordAllocation({ type: 'goal', id: MAIN_GOAL_ID })}><Plus size={17}/>Alokasi ke Impian</button>
         <button className="button quiet" onClick={() => openGoalEditor(workspace, state, mainGoal)}>Ubah Impian utama</button>

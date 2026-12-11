@@ -43,10 +43,12 @@ export function AnimatedNumber({ value, format = money, opening, introOnly = fal
       setShown(value);
       return;
     }
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const begin = performance.now() + delay;
     let frame;
     const animate = now => {
-      const progress = Math.max(0, Math.min(1, (now - begin) / duration));
+      const animateValue = !document.hidden && !motion.matches && !document.documentElement.classList.contains('quiet-motion');
+      const progress = animateValue ? Math.max(0, Math.min(1, (now - begin) / duration)) : 1;
       displayed.current = start + (value - start) * (1 - Math.pow(1 - progress, 3));
       setShown(displayed.current);
       if (progress < 1) frame = requestAnimationFrame(animate);

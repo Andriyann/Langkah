@@ -9,6 +9,8 @@ import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
 import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
 import { openTransactionEditor } from './finance-ui';
+import { AllocationFlow } from './finance-motion-ui';
+import { allocationPath, completedGoals } from './finance-motion';
 import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
 
@@ -102,6 +104,9 @@ function App() {
   const focusRun = useRef(null);
   const tunasHintSeen = useRef(false);
   const audioContext = useRef(null);
+  const [allocationFlow, setAllocationFlow] = useState(null);
+  const [goalFlash, setGoalFlash] = useState(null);
+  const previousGoals = useRef(null);
   const [celebration, setCelebration] = useState(false);
   const celebrated = useRef(new Set());
   const surprise = useRef(null);
@@ -229,6 +234,10 @@ function App() {
   }
   function replaceState(next) {
     if (!commit(next)) return false;
+    previousGoals.current = null;
+    previousBadges.current = null;
+    setAllocationFlow(null);
+    setGoalFlash(null);
     setNotices([]);
     return true;
   }
@@ -406,6 +415,30 @@ function App() {
       celebrate('milestone');
     }
   }, [badgeSignature]);
+  const reached = useMemo(() => completedGoals(state, financial.goals), [state.finance.goals, state.profile, financial.goals]);
+  useEffect(() => {
+    const wasComplete = previousGoals.current;
+    previousGoals.current = new Set(reached.map(item => item.id));
+    if (!wasComplete) return;
+    const fresh = reached.filter(item => !item.archived && !wasComplete.has(item.id));
+    if (!fresh.length) return;
+    const item = fresh[0];
+    setGoalFlash({ id: item.id, sequence: uid() });
+    const message = fresh.length === 1 ? `Tujuan ${item.name} tercapai!` : `${fresh.length} tujuan tercapai!`;
+    notify(message);
+    respond('milestone', message);
+    celebrate('milestone');
+  }, [reached]);
+  useEffect(() => {
+    if (!goalFlash) return;
+    const timer = setTimeout(() => setGoalFlash(null), 1300);
+    return () => clearTimeout(timer);
+  }, [goalFlash]);
+  useEffect(() => {
+    if (!allocationFlow) return;
+    const timer = setTimeout(() => setAllocationFlow(null), 5500);
+    return () => clearTimeout(timer);
+  }, [allocationFlow]);
   useEffect(() => {
     const previous = previousStreak.current;
     previousStreak.current = { date, streak };
@@ -461,7 +494,11 @@ function App() {
     immediate: (apply, message) => {
       try { updateFinance(apply, message); } catch (error) { notify(error.message); }
     },
-    removeTransaction: id => remove('transactions', id)
+    removeTransaction: id => remove('transactions', id),
+    showAllocation: id => {
+      const event = allocationPath(current.current, id, today());
+      if (event) setAllocationFlow(event);
+    }
   };
   const recordTransaction = entry => openTransactionEditor(financeWorkspace,
     current.current, today(), prefsRef.current.lastWalletId, entry);
@@ -508,7 +545,7 @@ function App() {
         <Tunas variant="header" {...tunas}/>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab }}
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab, goalFlash }}
           downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
           exportBackup={() => downloadBackup(current.current)}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
@@ -530,6 +567,7 @@ function App() {
       title: confirmation.title, caption: confirmation.caption, content: <p>{confirmation.message}</p>,
       confirm: true, danger: true, save: confirmation.run
     }} feedback={storageFeedback} close={() => { setStorageBlocked(false); setConfirmation(null); }}/>}
+    <AllocationFlow flow={allocationFlow}/>
     <div className="toast-stack">{notices.map(item => <Toast key={item.id} message={item.message} undo={item.undo} backup={item.backup}
       onDismiss={() => setNotices(previous => previous.filter(notice => notice.id !== item.id))}/>)}</div>
   </div>;

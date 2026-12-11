@@ -7,7 +7,7 @@ import {
   orderedWallets, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact,
   transactionLabels, walletLabels, walletReferences
 } from './finance-actions';
-import { Card, DeleteButton, EditButton, Empty, Field, MoneyField, Select, TextArea, numberFrom } from './ui';
+import { AnimatedNumber, Card, DeleteButton, EditButton, Empty, Field, MoneyField, Select, TextArea, numberFrom } from './ui';
 import './finance.css';
 
 const walletIcons = { bank: CreditCard, ewallet: Wallet, cash: Banknote, other: Coins };
@@ -186,7 +186,7 @@ export function WalletPage({ finance, financial, date, workspace }) {
   </li>)}</ul>;
   return <>
     <Card className="feature-card"><div className="card-heading"><div><h2>Total saldo dompet</h2>
-      <strong className="metric-value">{money(financial.walletTotal)}</strong>
+      <strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
       <small>{available.length} dompet aktif{archived.length ? ` · ${archived.length} arsip` : ''}</small></div>
       <button className="button primary" onClick={() => openWalletEditor(workspace)}><Plus size={17}/>Tambah dompet</button>
     </div></Card>
@@ -274,14 +274,18 @@ export function openTransactionEditor(workspace, state, date, lastWalletId, orig
   workspace.form({
     title: original ? 'Ubah transaksi' : 'Catat transaksi',
     content: <TransactionFields {...{ finance, profile, date, lastWalletId, original, draft }}/>,
-    save: form => workspace.change(current => {
+    save: form => {
+      const transaction = metadata();
       const amount = numberFrom(form.amount);
       if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal harus lebih dari nol.');
-      return saveTransaction(current, {
-        ...form, amount, tags: original && form.tags === original.tags.join(', ') ? original.tags : form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
+      const saved = workspace.change(current => saveTransaction(current, {
+        ...form, amount, tags: original && form.tags === original.tags.join(', ') ? original.tags
+          : form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
         destination: decodeDestination(form.destination)
-      }, original, metadata());
-    }, original ? 'Transaksi diperbarui.' : 'Transaksi dicatat.', form.walletId)
+      }, original, transaction), original ? 'Transaksi diperbarui.' : 'Transaksi dicatat.', form.walletId);
+      if (saved && !original) workspace.showAllocation(transaction.id);
+      return saved;
+    }
   });
 }
 
@@ -397,9 +401,24 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
 }
 
 export function FinanceNavigation({ value, select, record }) {
+  const menu = useRef(null);
+  useEffect(() => {
+    const rail = menu.current;
+    const active = rail.querySelector('[aria-current=page]');
+    if (!active) return;
+    const frame = requestAnimationFrame(() => {
+      const viewport = rail.getBoundingClientRect(), bounds = active.getBoundingClientRect();
+      if (bounds.left >= viewport.left + 4 && bounds.right <= viewport.right - 4) return;
+      const reduce = document.documentElement.classList.contains('quiet-motion')
+        || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      rail.scrollTo({ left: rail.scrollLeft + bounds.left - viewport.left - (viewport.width - bounds.width) / 2,
+        behavior: reduce ? 'instant' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
   return <>
     <div className="finance-nav-row">
-      <nav className="finance-nav" aria-label="Menu Keuangan">
+      <nav className="finance-nav" aria-label="Menu Keuangan" ref={menu}>
         {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
           aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
       </nav>
