@@ -1,35 +1,33 @@
 # Langkah
 
-Web app pribadi berbahasa Indonesia untuk mengejar impian lewat tindakan kecil.
+Langkah membantu mengelola rutinitas harian dan memantau target finansial pribadi. Tujuh menu mencakup Hari ini, Impian, Langkah, Keuangan, Simulasi, Peta Hidup, dan Refleksi.
 
-## Masuk dan kelola akses
+## Jalankan lokal
 
-Buka [Langkah](https://langkah-chi.vercel.app) dan pilih **Masuk dengan Google**. Akun pemilik, `andriyann81@gmail.com`, dapat membuka **Kelola akses** untuk mengizinkan akun Gmail atau Google Workspace. Pencabutan akses berlaku saat sesi berikutnya diperiksa oleh server.
+```sh
+npm ci
+npm run dev
+```
 
-Catatan, impian, dan data keuangan tetap tersimpan di browser, terpisah per akun. Data dari versi sebelumnya di alamat yang sama dimigrasikan saat pemilik masuk.
+Buka alamat yang dicetak Vite. Preview lokal menggunakan penyimpanan browser tersendiri. Gunakan `npm run build` untuk menghasilkan aset produksi di `dist/`.
 
-## Konfigurasi Vercel
+## Akses produksi
 
-- Hubungkan Upstash Redis agar Vercel menyediakan `KV_REST_API_URL` dan `KV_REST_API_TOKEN`.
-- Buat OAuth Client bertipe **Web application** di Google Cloud. Tambahkan redirect URI `https://langkah-chi.vercel.app/api/access?action=callback`.
-- Simpan kredensial sebagai `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di lingkungan Production, lalu deploy ulang. Untuk domain lain atau pengujian HTTPS, sesuaikan `LANGKAH_ORIGIN` dan redirect URI.
-- Saat consent screen Google masih dalam mode Testing, tambahkan pemilik dan akun yang akan menguji sebagai test user. Pemilik tetap perlu menyetujui akun tambahan di dalam Langkah.
-- Untuk pengembangan, pasang dependensi dengan `npm ci` dan jalankan melalui Vercel CLI. Login dengan cookie aman memerlukan konfigurasi OAuth dan alamat HTTPS yang sesuai.
+Buka [Langkah](https://langkah-chi.vercel.app) dan pilih **Masuk dengan Google**. Pemilik `andriyann81@gmail.com` dapat membuka **Kelola akses** untuk menyetujui atau mencabut akses Gmail dan Google Workspace.
 
-## Mulai dari satu tindakan
+Vercel menjalankan fungsi login di `api/access.js` dan menyajikan dashboard React setelah sesi diverifikasi. Login membutuhkan `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `KV_REST_API_URL`, dan `KV_REST_API_TOKEN` di Production. Redirect URI Google adalah `https://langkah-chi.vercel.app/api/access?action=callback`. Saat consent screen Google dalam mode Testing, akun penguji juga perlu ditambahkan di Google Cloud. Push ke `main` menjalankan deploy produksi Vercel.
 
-1. Di Impian, ubah target bawaan Rp200 juta dan isi tenggatmu.
-2. Jika ingin memakai kekayaan bersih, tambahkan aset dan utang di Keuangan. Masukkan saldo terbaru secara manual, misalnya dari ringkasan Budggt. Dana darurat yang ada di rekening yang sama cukup dihitung sekali.
-3. Buat satu langkah, misalnya “catat satu pengeluaran setelah makan malam”. Pilih harian atau sekali, lalu tandai selesai di Hari ini.
-4. Lihat aktivitas tujuh hari terakhir dan tulis apa yang ingin kamu teruskan di Refleksi.
+## Data dan perhitungan
 
-Target bisa memakai kekayaan bersih, nominal rupiah manual, atau jumlah manual. Estimasi per bulan membagi selisih target dengan sisa hari yang dikonversi ke bulan rata-rata. Perhitungan tidak memasukkan imbal hasil.
+- Data catatan, transaksi, dan pengaturan tersimpan per akun di browser. **Cadangan data** menyediakan ekspor, impor, data contoh, dan pengosongan catatan. Cadangan versi lama dapat diimpor dan dimigrasikan.
+- Tanggal target mengikuti ulang tahun ke-24 bila tanggal lahir sudah diisi. Tenggat khusus dapat diatur di Impian.
+- Saldo Brankas Impian terdiri dari saldo awal dan alokasi. Alokasi memindahkan dana dari Operasional Hidup dan tidak dihitung sebagai pengeluaran atau pemasukan baru. Saving rate dihitung dari pemasukan dikurangi pengeluaran, dibagi pemasukan.
+- Estimasi milestone memakai rata-rata alokasi bulanan dalam riwayat. Simulasi memakai setoran bulanan dan imbal hasil tahunan efektif yang dimasukkan. Tanggal simulasi mengikuti jadwal setoran bulanan.
 
-Data tersimpan di penyimpanan lokal browser pada alamat yang kamu buka. Server menyimpan sesi login dan daftar akun yang disetujui. Data keuangan disimpan di browser. Ekspor cadangan JSON sebelum berpindah browser, alamat web, atau perangkat. Pemulihan mengganti seluruh data setempat.
+## Struktur
 
-## Source code
-
-- lib/app-shell.mjs: struktur halaman dan dialog
-- public/style.css: desain responsif dan tema gelap
-- public/app.js: fitur, perhitungan, dan penyimpanan
-- api/access.js: login Google, sesi, dan persetujuan akses
+- `src/main.jsx` menyiapkan navigasi, penyimpanan, dan cadangan.
+- `src/pages.jsx` menyusun tujuh halaman.
+- `src/model.js` menangani migrasi, tanggal, dan perhitungan.
+- `src/editors.jsx` dan `src/ui.jsx` berisi formulir dan komponen antarmuka.
+- `api/access.js` dan `lib/app-shell.mjs` menangani akses produksi.

@@ -1,9 +1,19 @@
 {
   "framework": null,
-  "outputDirectory": "public",
+  "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/", "destination": "/api/access" },
-    { "source": "/index.html", "destination": "/api/access" },
-    { "source": "/akses", "destination": "/api/access?action=manage" }
-  ]
+    {
+      "source": "/",
+      "destination": "/api/access"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/api/access"
+    },
+    {
+      "source": "/akses",
+      "destination": "/api/access?action=manage"
+    }
+  ],
+  "buildCommand": "npm run build"
 }
