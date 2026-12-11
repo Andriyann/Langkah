@@ -1,3 +1,4 @@
+import { walletBrand, walletBrands } from './wallet-brands';
 import { Icon, IconBadge, transactionIcon, transactionTone } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
@@ -56,15 +57,37 @@ export function useMobile() {
 }
 
 function WalletIcon({ wallet }) {
+  const brand = walletBrand(wallet.kind, wallet.name);
+  if (brand) return <span className="wallet-brand"><img src={`/wallet-logos/${brand[0]}.svg`} alt=""/></span>;
   return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet' }[wallet.kind]} tone="wallet"/>;
+}
+
+function WalletIdentityFields({ wallet }) {
+  const [kind, setKind] = useState(wallet?.kind || 'bank');
+  const [name, setName] = useState(wallet?.name || '');
+  const brand = walletBrand(kind, name);
+  return <>
+    <Select label="Jenis dompet" name="kind" options={WALLET_KINDS.map(value => [value, walletLabels[value]])}
+      value={kind} onChange={event => setKind(event.target.value)}/>
+    {walletBrands[kind] && <div className="wallet-provider">
+      <WalletIcon wallet={{kind, name}}/>
+      <Select label={kind === 'bank' ? 'Pilih bank' : 'Pilih e-wallet'} value={brand?.[0] || ''}
+        options={[[ '', 'Pilih penyedia atau isi nama sendiri' ], ...walletBrands[kind]]}
+        onChange={event => {
+          const provider = walletBrands[kind].find(([id]) => id === event.target.value);
+          if (provider) setName(provider[1]);
+          else setName('');
+        }}/>
+    </div>}
+    <Field label="Nama dompet" name="name" maxLength={80} value={name} onChange={event => setName(event.target.value)} required/>
+  </>;
 }
 
 export function openWalletEditor(workspace, wallet) {
   workspace.form({
     title: wallet ? 'Ubah dompet' : 'Tambah dompet',
     content: <>
-      <Field label="Nama dompet" name="name" maxLength={80} defaultValue={wallet?.name} required/>
-      <Select label="Jenis dompet" name="kind" options={WALLET_KINDS.map(kind => [kind, walletLabels[kind]])} defaultValue={wallet?.kind || 'bank'}/>
+      <WalletIdentityFields wallet={wallet}/>
       <Select label="Warna" name="color" options={WALLET_COLORS.map(color => [color, colorLabels[color]])} defaultValue={wallet?.color || 'forest'}/>
       <MoneyField label="Saldo awal (Rp)" name="opening" initial={wallet?.openingBalance} signed/>
     </>,
@@ -135,18 +158,20 @@ function requestWalletRemoval(workspace, finance, financial, wallet, date) {
 
 function WalletDetail({ wallet, group, financial, date, actions }) {
   const balance = financial.wallets.get(wallet.id);
+  const needsCheck = needsReconciliation(wallet, date);
   const position = group.findIndex(item => item.id === wallet.id);
   return <div className="finance-detail">
     <div className="finance-heading"><WalletIcon wallet={wallet}/><div><h2>{wallet.name}</h2><small>{walletLabels[wallet.kind]}</small></div></div>
     <div><p className="muted">Saldo saat ini</p><strong className="finance-detail-amount">{money(balance)}</strong>
       {balance < 0 && <small className="wallet-negative">Saldo tercatat negatif. Periksa transaksi atau cocokkan saldo dompet.</small>}</div>
     {active(wallet) ? <>
-      <div className="wallet-check" data-needs-check={needsReconciliation(wallet, date)}>
-        <div><strong>{needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Sudah dicocokkan'}</strong>
-          <small>{wallet.lastReconciledOn ? formatDate(wallet.lastReconciledOn, shortDate) : 'Belum pernah dicocokkan'}</small></div>
-        <button className="button quiet" onClick={() => actions.reconcile(wallet, balance)}>Sesuaikan</button>
+      <div className="wallet-check" data-needs-check={needsCheck}>
+        <IconBadge name={needsCheck ? 'AlertTriangle' : 'CheckCircle2'} tone={needsCheck ? 'warning' : 'income'}/>
+        <div><strong>{needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Saldo sesuai'}</strong>
+          <small>{wallet.lastReconciledOn === date ? 'Terakhir dicek hari ini' : wallet.lastReconciledOn ? formatDate(wallet.lastReconciledOn, shortDate) : 'Belum pernah dicocokkan'}</small></div>
+        <button className="button primary" onClick={() => actions.reconcile(wallet, balance)}>Sesuaikan</button>
       </div>
-      <div className="record-actions">
+      <div className="record-actions wallet-actions">
         <EditButton label="Ubah" onClick={() => actions.edit(wallet)}/>
         <DeleteButton label="Hapus dompet" onClick={() => actions.remove(wallet)}/>
         <button className="button quiet icon-button" aria-label="Naikkan urutan" disabled={position <= 0} onClick={() => actions.order(wallet, -1)}><ArrowUp size={17}/></button>
@@ -179,7 +204,7 @@ export function WalletPage({ finance, financial, date, workspace }) {
   const rows = entries => <ul className="finance-rows">{entries.map(wallet => <li key={wallet.id}>
     <button className="finance-row" aria-pressed={!mobile && detail?.id === wallet.id} onClick={() => choose(wallet)}>
       <WalletIcon wallet={wallet}/><span><strong>{wallet.name}</strong><small>
-        {wallet.archivedOn ? 'Arsip' : needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Sudah dicocokkan'}</small></span>
+        {wallet.archivedOn ? 'Arsip' : needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Saldo sesuai'}</small></span>
       <strong className="finance-row-amount">{money(financial.wallets.get(wallet.id))}</strong><ChevronRight size={16} aria-hidden="true"/>
     </button>
   </li>)}</ul>;

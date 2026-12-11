@@ -665,3 +665,10 @@ h1.themed-heading .icon-badge { width: 44px; height: 44px; border-radius: 13px; 
 .money-input { position: relative; display: block; }
 .money-input > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .field .money-input > input:not([type=checkbox]) { width: 100%; padding-inline-start: 40px; font-variant-numeric: tabular-nums; }
+
+.icon-badge, .themed-heading .icon-badge, h1.themed-heading .icon-badge, .wallet-icon {
+  border-radius: 7px 13px 7px 7px;
+}
+.icon-badge {
+  border: 1px solid color-mix(in srgb, var(--icon-color) 22%, transparent);
+}

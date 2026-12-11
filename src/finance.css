@@ -323,3 +323,14 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .finance-nav .button { transform: none; }
 .quiet-motion .finance-nav::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .finance-nav::before { transition: none; } }
+.wallet-brand {
+  display: inline-grid; place-items: center; flex: 0 0 44px; height: 44px;
+  border-radius: 8px 14px 8px 8px; padding: 5px;
+  background: #f6f7f2; border: 1px solid var(--border);
+}
+.wallet-brand img { width: 32px; height: 30px; object-fit: contain; }
+.wallet-provider { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 10px; }
+.wallet-check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.wallet-check .button, .wallet-actions .button { min-height: 44px; min-width: 44px; }
+.wallet-actions .button { border-radius: 8px 13px 8px 8px; }
+@media (max-width: 400px) { .wallet-check .button { grid-column: 2 / -1; justify-self: start; } }
