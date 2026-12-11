@@ -14,8 +14,8 @@ const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alok
 const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
-function StepList({ items, date, edit, toggle, remove }) {
-  if (!items.length) return <Empty action={() => edit('steps')} label="Buat langkah">{emptySteps}</Empty>;
+function StepList({ items, date, edit, toggle, remove, showEmptyAction = true }) {
+  if (!items.length) return <Empty action={showEmptyAction ? () => edit('steps') : undefined} label="Buat langkah">{emptySteps}</Empty>;
   return <ul className="records">{items.map(step => <li className="record" key={step.id}>
     <label className="step-check">
       <input type="checkbox" checked={isDone(step, date)} onChange={() => toggle(step)} aria-label={step.name}/>
@@ -35,18 +35,28 @@ function StepList({ items, date, edit, toggle, remove }) {
 const defaultProfile = initialState().profile;
 
 function Onboarding({ state, edit }) {
+  const hasProfile = Boolean(state.profile.name.trim())
+    && Object.keys(defaultProfile).some(key => state.profile[key] !== defaultProfile[key]);
   const items = [
-    ['Isi impian', 'profile', Object.keys(defaultProfile).some(key => state.profile[key] !== defaultProfile[key])],
-    ['Tambah langkah pertama', 'steps', state.steps.length > 0],
-    ['Catat transaksi', 'transactions', state.transactions.length > 0]
+    { label: 'Isi impian', complete: hasProfile, action: () => edit('profile') },
+    { label: 'Tambah langkah pertama', complete: state.steps.length > 0 },
+    { label: 'Catat transaksi', complete: state.transactions.length > 0, action: () => edit('transactions') }
   ];
-  if (items.every(([, , complete]) => complete)) return null;
-  return <Card className="onboarding"><h2>Mulai dari sini</h2>
-    <ol>{items.map(([label, section, complete], index) => <li key={section}>
-      <button className="button quiet" onClick={() => edit(section)}>
-        {complete ? <><Check size={17} aria-hidden="true"/><span className="sr-only">Selesai</span></> : <span className="tag">{index + 1}</span>}
+  const completed = items.filter(item => item.complete).length;
+  if (completed === items.length) return null;
+  return <Card className="onboarding">
+    <div className="card-heading"><h2>Mulai dari sini</h2><span className="onboarding-progress" role="status">{completed} dari {items.length}</span></div>
+    <ol>{items.map(({ label, complete, action }, index) => {
+      const content = <>
+        {complete ? <><Check size={17} aria-hidden="true"/><span className="sr-only">Selesai.</span></>
+          : <span className="tag" aria-hidden="true">{index + 1}</span>}
         {label}
-      </button></li>)}</ol>
+      </>;
+      return <li key={label}>{action && !complete
+        ? <button className="button quiet onboarding-step" onClick={action}>{content}</button>
+        : <span className="onboarding-step" data-complete={complete}>{content}</span>}
+      </li>;
+    })}</ol>
   </Card>;
 }
 
@@ -68,34 +78,50 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
     (!step.date || step.date <= date)
       && (step.repeat === 'daily' || !isDone(step, date) || step.done.includes(date))
   ).sort((a, b) => Number(isDone(a, date)) - Number(isDone(b, date)));
+  const hasSteps = state.steps.length > 0;
+  const weekCounts = Array.from({ length: 7 }, (_, index) => counts[addDays(date, -index)] || 0);
+  const weeklyTotal = weekCounts.reduce((total, count) => total + count, 0);
+  const activeDays = weekCounts.filter(Boolean).length;
   const balance = financial.balances[0];
   const projected = project(balance, financial.average, 0, state.profile.target, date);
   const onTrack = !goal.gap || (goal.due && projected && projected.date <= goal.due);
-  const countdown = goal.days === null ? 'Atur tanggal lahir' : goal.days > 0
-    ? `${integer.format(goal.days)} hari menuju target` : goal.days === 0 ? 'Target jatuh hari ini' : 'Tenggat telah lewat';
+  const countdown = goal.days === null ? 'Atur tanggal lahir'
+    : goal.days === 0 ? 'Target jatuh hari ini' : 'Tenggat telah lewat';
   return <div className="page-stack">
-    <section className="hero opening-hero">
+    <section className="hero opening-hero" data-compact={hasSteps}>
       <div className="flex flex-wrap items-center justify-between gap-3" data-opening-item="greeting">
         <p className="eyebrow">{greeting}</p>
         <button className="hero-badge" onClick={() => edit('profile')}>{goal.days > 0
           ? <><AnimatedNumber value={goal.days} format={integer.format} opening={opening} introOnly/> hari menuju target</>
           : countdown}</button>
       </div>
-      <h1 className="opening-title"><span><span>Satu langkah</span></span>{' '}<span><span>kecil.</span></span></h1>
-      <div data-opening-item="action"><p>Pilih satu hal yang bisa kamu lakukan hari ini.</p>
-        <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
+      <div className="today-hero-body">
+        <div>
+          <h1 className="opening-title"><span><span>Satu langkah</span></span>{' '}<span><span>kecil.</span></span></h1>
+          {!hasSteps && <p data-opening-item="action">Pilih satu hal yang bisa kamu lakukan hari ini.</p>}
+        </div>
+        <div data-opening-item="action">
+          <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
+        </div>
       </div>
     </section>
-    <Onboarding state={state} edit={edit}/>
     <div className="two-col daily-layout" data-opening-item="steps">
-      <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} {...{ date, edit, toggle, remove }}/></Card>
-      <Card><h2>7 hari terakhir</h2><Calendar date={date} counts={counts} days={7}/>
-        <p className="streak"><Flame size={18} className="streak-flame" aria-hidden="true"/>
-          <strong className="streak-number"><span data-streak-roll={roll ? '' : undefined}>
-            <AnimatedNumber value={streak} format={integer.format} opening={opening} introOnly/> hari
-          </span></strong> berturut-turut</p>
+      <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} showEmptyAction={false} {...{ date, edit, toggle, remove }}/></Card>
+      <Card className="today-week">
+        <h2>7 hari terakhir</h2>
+        <Calendar date={date} counts={counts} days={7}/>
+        {weeklyTotal === 0 && <p className="week-first-step">Centang langkah pertamamu untuk mulai mengisi kalender.</p>}
+        <div className="today-week-summary">
+          <div><strong>{integer.format(weeklyTotal)}</strong><small>Langkah selesai</small></div>
+          <div><strong>{activeDays} dari 7</strong><small>Hari aktif</small></div>
+          <div><div className="streak"><Flame size={18} className="streak-flame" aria-hidden="true"/>
+            <strong className="streak-number"><span data-streak-roll={roll ? '' : undefined}>
+              <AnimatedNumber value={streak} format={integer.format} opening={opening} introOnly/> hari
+            </span></strong></div><small>Berturut-turut</small></div>
+        </div>
       </Card>
     </div>
+    <Onboarding state={state} edit={edit}/>
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading">Impianmu</h2>
     <Card>
       <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div><EditButton onClick={() => edit('profile')}/></div>

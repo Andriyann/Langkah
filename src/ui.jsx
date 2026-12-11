@@ -201,12 +201,20 @@ export function Toast({ message, undo, onDismiss }) {
   </div>;
 }
 export function Calendar({ date, counts, days }) {
-  return <div className={days === 7 ? 'week-calendar' : 'heatmap'}>
-    {Array.from({ length: days }, (_, index) => {
-      const day = addDays(date, index - days + 1), count = counts[day] || 0;
+  const week = days === 7;
+  const entries = Array.from({ length: days }, (_, index) => {
+    const day = addDays(date, index - days + 1);
+    return [day, counts[day] || 0];
+  });
+  const emptyWeek = week && entries.every(([, count]) => count === 0);
+  return <div className={week ? 'week-calendar' : 'heatmap'} data-empty-week={emptyWeek || undefined}>
+    {entries.map(([day, count]) => {
+      const current = week && day === date;
       return <div className={`calendar-cell level-${Math.min(count, 3)}`} key={day}
-        title={`${formatDate(day)} · ${count} langkah selesai`} aria-label={`${formatDate(day)}: ${count} selesai`}>
-        {days === 7 ? <><span>{formatDate(day, { weekday: 'short' })}</span><strong>{count}</strong></> : <span>{Number(day.slice(-2))}</span>}
+        aria-current={current ? 'date' : undefined}
+        title={`${formatDate(day)} · ${count} langkah selesai`}
+        aria-label={`${current ? 'Hari ini, ' : ''}${formatDate(day)}: ${count} selesai`}>
+        {week ? <><span>{formatDate(day, { weekday: 'short' })}</span><strong>{count}</strong></> : <span>{Number(day.slice(-2))}</span>}
       </div>;
     })}
   </div>;
