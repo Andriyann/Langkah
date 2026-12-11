@@ -1,18 +1,5 @@
-import { useState } from 'react';
-import { buckets, categories, expenseCategories, streams, tracks, weekStart } from './model';
+import { buckets, categories, tracks, weekStart } from './model';
 import { Field, MoneyField, Select, TextArea, numberFrom } from './ui';
-
-function TransactionFields({ item, date }) {
-  const [type, setType] = useState(item.type || 'income');
-  const options = type === 'income' ? streams : type === 'expense' ? expenseCategories : buckets.slice(0, 1);
-  return <>
-    <Select label="Jenis transaksi" name="type" options={[['income', 'Pemasukan'], ['expense', 'Pengeluaran'], ['allocation', 'Alokasi ke Impian']]} value={type} onChange={event => setType(event.target.value)}/>
-    <MoneyField label="Nominal (Rp)" name="amount" initial={item.amount} required/>
-    <Select key={type} label="Sumber atau kategori" name="category" options={options} defaultValue={type === item.type ? item.category : options[0]}/>
-    <Field label="Tanggal" type="date" name="date" defaultValue={item.date || date} max={date} required/>
-    <TextArea label="Catatan" name="note" defaultValue={item.note} maxLength={500}/>
-  </>;
-}
 
 const nameField = (item, label) => <Field label={label} name="name" defaultValue={item.name} maxLength={250} required/>;
 const clean = form => Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()]));
@@ -68,11 +55,6 @@ const editors = {
     title: 'Impian pendukung',
     fields: item => nameField(item, 'Target karier, pendidikan, atau bisnis'),
     parse: (form, item) => ({ name: required(form.name), done: item.done || false })
-  },
-  transactions: {
-    title: 'Transaksi',
-    fields: (item, date) => <TransactionFields item={item} date={date}/>,
-    parse: form => ({ ...form, amount: required(numberFrom(form.amount), 'Nominal harus lebih dari nol.') })
   },
   phases: {
     title: 'Fase hidup',

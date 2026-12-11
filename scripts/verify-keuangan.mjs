@@ -4,7 +4,8 @@ import {
   MAIN_GOAL_ID, budgetFor, categorizeTransaction, distributeBudget, initialFinance, materializeBudget,
   periodFor, savingsRate, schedulePeriodRule, shiftPeriod, summarizeFinance, validateFinance
 } from '../src/finance-model.js';
-import { legacyOpening, legacyTransactionRows, writeLegacyOpening, writeLegacyTransaction } from '../src/finance-bridge.js';
+import { legacyOpening, writeLegacyOpening } from '../src/finance-bridge.js';
+import { deleteWallet, filteredTransactions, moveWalletHistory, moveWalletOrder, needsReconciliation, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact } from '../src/finance-actions.js';
 
 const date = '2026-12-11';
 const timestamp = '2026-12-11T12:00:00.000Z';
@@ -148,14 +149,51 @@ for (const breakData of invalid) {
   breakData(state);
   assert.throws(() => readBackup(state), /tidak valid|batas rupiah/);
 }
-const stageTwo = writeLegacyTransaction(writeLegacyOpening(initial, [100, 200, 300]), {
-  category: 'Konsumtif', type: 'expense', amount: 50, date, note: 'Snack'
-});
-assert.deepEqual(legacyOpening(stageTwo), [100, 200, 300]);
-assert.equal(legacyTransactionRows(stageTwo)[0].category, 'Konsumtif');
-assert.equal(readBackup({ ...initialState(), finance: stageTwo }).finance.budgets.length, 1);
+const withOpening = writeLegacyOpening(initial, [100, 200, 300]);
+assert.deepEqual(legacyOpening(withOpening), [100, 200, 300]);
+const viaForm = saveTransaction(withOpening, {
+  type: 'expense', walletId: 'operational', subcategoryId: 'consumption', amount: 50, date, note: 'Snack', tags: ['uji']
+}, null, { id: 'entry', createdAt: timestamp });
+assert.equal(readBackup({ ...initialState(), finance: viaForm }).finance.budgets.length, 1);
+assert.equal(viaForm.transactions[0].subcategoryId, 'consumption');
 const many = initialFinance();
 many.wallets.push(wallet('wallet-a', 0));
 many.transactions = Array.from({ length: 5000 }, (_, index) => tx(`many-${index}`, 'income', 1));
 assert.equal(summarizeFinance(validateFinance(many), date).walletTotal, 5000);
-console.log(`✓ ${invalid.length} cadangan rusak ditolak, adaptor tahap 2, dan penghitungan 5.000 transaksi.`);
+console.log(`✓ ${invalid.length} cadangan rusak ditolak, saldo awal lama, dan penghitungan 5.000 transaksi.`);
+
+const withThirdWallet = saveWallet(finance, { name: '  Tabungan  ', kind: 'bank', color: 'blue', openingBalance: 10 }, null, 'wallet-c');
+assert.equal(withThirdWallet.wallets[2].name, 'Tabungan');
+assert.equal(needsReconciliation({ lastReconciledOn: '2026-11-27' }, date), false);
+assert.equal(needsReconciliation({ lastReconciledOn: '2026-11-26' }, date), true);
+assert.equal(moveWalletOrder(withThirdWallet, 'wallet-c', -1).wallets[2].sortOrder, 1);
+assert.throws(() => moveWalletHistory(withThirdWallet, 'wallet-a', 'wallet-b'), /transfer/);
+assert.throws(() => deleteWallet(withThirdWallet, 'wallet-a'), /pindahkan|arsipkan/i);
+const archived = setWalletArchived(withThirdWallet, 'wallet-a', date);
+assert.equal(summarizeFinance(archived, date).walletTotal, 2600);
+const moved = validateFinance(moveWalletHistory(withThirdWallet, 'wallet-a', 'wallet-c'));
+assert.equal(moved.wallets.some(item => item.id === 'wallet-a'), false);
+assert.equal(moved.transactions.length, withThirdWallet.transactions.length);
+assert.equal(summarizeFinance(moved, date).walletTotal, 2600);
+assert.equal(moved.transactions.find(item => item.type === 'transfer').walletId, 'wallet-c');
+const matched = reconcileWallet(withThirdWallet, 'wallet-a', date, 1740, 1740, { id: 'no-delta', createdAt: timestamp });
+assert.equal(matched.transactions.length, withThirdWallet.transactions.length);
+assert.equal(matched.wallets[0].lastReconciledOn, date);
+const corrected = validateFinance(reconcileWallet(withThirdWallet, 'wallet-a', date, 1500, 1740, { id: 'delta', createdAt: timestamp }));
+assert.equal(corrected.transactions.at(-1).direction, 'decrease');
+assert.equal(summarizeFinance(corrected, date).income, 1500);
+assert.throws(() => reconcileWallet(corrected, 'wallet-a', date, 1700, 1740, { id: 'stale', createdAt: timestamp }), /Saldo tercatat berubah/);
+const savedAllocation = saveTransaction(finance, {
+  type: 'expense', amount: 75, date, walletId: 'wallet-a', subcategoryId: 'dream-savings', note: '  Catatan  ', tags: ['uji', 'uji']
+}, null, { id: 'allocation-from-form', createdAt: timestamp });
+assert.deepEqual(savedAllocation.transactions.at(-1).destination, { type: 'goal', id: MAIN_GOAL_ID });
+assert.deepEqual(savedAllocation.transactions.at(-1).tags, ['uji']);
+assert.equal(savedAllocation.transactions.at(-1).note, 'Catatan');
+const transfer = finance.transactions.find(item => item.type === 'transfer');
+assert.equal(transactionImpact(transfer), 0);
+assert.equal(transactionImpact(transfer, 'wallet-b'), 600);
+const filterDefaults = { search: '', wallet: '', type: '', subcategory: '', tag: '', time: 'all', from: '', to: '' };
+assert.deepEqual(filteredTransactions(savedAllocation.transactions, {
+  ...filterDefaults, search: 'CATATAN', wallet: 'wallet-a', type: 'allocation', subcategory: 'dream-savings', tag: 'uji', time: 'custom', from: date, to: date
+}, periodFor(finance.periodRules, date)).map(item => item.id), ['allocation-from-form']);
+console.log('✓ Dompet: urutan, arsip, pindah riwayat, pencocokan, transaksi tertaut, dan filter.');

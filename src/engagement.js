@@ -2,7 +2,7 @@ import { activity, addDays, dayCount, finances, isDate } from './model.js';
 import { surprises, tips } from './tips.js';
 
 export const uiKey = account => `langkah.ui.${account || 'preview'}`;
-const defaults = { quiet: false, vibration: false, sound: false, seenTips: {}, lastIntro: '' };
+const defaults = { quiet: false, vibration: false, sound: false, seenTips: {}, lastIntro: '', lastWalletId: '' };
 const validTipIds = new Set([...tips, ...surprises].map(tip => tip.id));
 
 function decode(raw) {
@@ -14,6 +14,7 @@ function decode(raw) {
     vibration: value.vibration === true,
     sound: value.sound === true,
     lastIntro: isDate(value.lastIntro) ? value.lastIntro : '',
+    lastWalletId: typeof value.lastWalletId === 'string' ? value.lastWalletId : '',
     seenTips: Object.fromEntries(Object.entries(value.seenTips || {})
       .filter(([id, date]) => validTipIds.has(id) && isDate(date)))
   };

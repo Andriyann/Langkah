@@ -103,14 +103,14 @@ export function TextArea({ label, ...props }) {
   return <Field label={label}><textarea rows={3} {...props}/></Field>;
 }
 export function Select({ label, options, ...props }) {
-  return <Field label={label}><select {...props}>{options.map(option => {
+  return <Field label={label}><select aria-label={label} {...props}>{options.map(option => {
     const [value, text] = Array.isArray(option) ? option : [option, option];
     return <option key={value} value={value}>{text}</option>;
   })}</select></Field>;
 }
-export function MoneyField({ label, name, initial = 0, onValue, required = false }) {
+export function MoneyField({ label, name, initial = 0, onValue, required = false, initialFocus = false }) {
   const [value, setValue] = useState(initial ? integer.format(initial) : '');
-  return <Field label={label}><input name={name} inputMode="numeric" placeholder="Rp 0" value={value} required={required}
+  return <Field label={label}><input name={name} inputMode="numeric" placeholder="Rp 0" value={value} required={required} data-initial-focus={initialFocus ? '' : undefined}
     onChange={event => {
       const amount = Number(event.target.value.replace(/\D/g, ''));
       if (!Number.isSafeInteger(amount)) return;
@@ -145,7 +145,7 @@ export function Dialog({ config, close, feedback }) {
     ref.current.dataset.closing = '';
     timer.current = setTimeout(finish, duration);
   }
-  return <dialog ref={ref} className={config.sheet ? 'sheet' : undefined} aria-labelledby={heading}
+  return <dialog ref={ref} className={config.sheet ? 'sheet' : config.mobileSheet ? 'mobile-sheet' : undefined} aria-labelledby={heading}
     onCancel={event => { event.preventDefault(); dismiss(); }}
     onClick={event => {
       if (!config.sheet || event.target !== ref.current) return;

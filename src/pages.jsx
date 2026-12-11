@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
@@ -8,11 +8,10 @@ import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
   Progress, ProgressRing, Select
 } from './ui';
-import { legacyTransactionRows } from './finance-bridge';
+import { FinanceNavigation, TransactionsPage, WalletPage } from './finance-ui';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
-const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alokasi', transfer: 'Transfer', adjustment: 'Penyesuaian saldo' };
 const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
@@ -37,13 +36,13 @@ function StepList({ items, date, edit, toggle, remove, startFocus, emptyContent 
 
 const defaultProfile = initialState().profile;
 
-function Onboarding({ state, edit }) {
+function Onboarding({ state, edit, recordTransaction }) {
   const hasProfile = Boolean(state.profile.name.trim())
     && Object.keys(defaultProfile).some(key => state.profile[key] !== defaultProfile[key]);
   const items = [
     { label: 'Isi impian', complete: hasProfile, action: () => edit('profile') },
     { label: 'Tambah langkah pertama', complete: state.steps.length > 0 },
-    { label: 'Catat transaksi', complete: state.finance.transactions.length > 0, action: () => edit('transactions') }
+    { label: 'Catat transaksi', complete: state.finance.transactions.length > 0, action: () => recordTransaction() }
   ];
   const completed = items.filter(item => item.complete).length;
   if (completed === items.length) return null;
@@ -78,7 +77,7 @@ function QuickStep({ save }) {
   </div>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -141,7 +140,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
         </div>
       </Card>
     </div>
-    <Onboarding state={state} edit={edit}/>
+    <Onboarding {...{ state, edit, recordTransaction }}/>
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading">Impianmu</h2>
     <Card>
       <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div><EditButton onClick={() => edit('profile')}/></div>
@@ -253,18 +252,26 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
   </div>;
 }
 
-export function FinancePage({ state, financial, edit }) {
+export function FinancePage({ state, financial, date, edit, financeWorkspace, recordTransaction }) {
+  const [tab, setTab] = useState('Ringkasan');
+  return <div className="page-stack finance-workspace">
+    <Heading title="Keuangan"/>
+    <FinanceNavigation value={tab} select={setTab} record={recordTransaction}/>
+    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, edit }} viewTransactions={() => setTab('Transaksi')}/>}
+    {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
+    {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
+      workspace={financeWorkspace} record={recordTransaction}/>}
+  </div>;
+}
+
+function FinanceOverview({ state, financial, edit, viewTransactions }) {
   const { balances, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
-  const [shown, setShown] = useState(50);
-  const rows = useMemo(() => legacyTransactionRows(state.finance).sort((a, b) =>
-    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)), [state.finance]);
   const archive = state.finance.legacyArchive;
   const bucketTotal = balances.reduce((total, amount) => total + Math.max(0, amount), 0);
-  return <div className="page-stack">
-    <Heading title="Keuangan"/>
+  return <>
     <Card className="feature-card"><div className="card-heading">
       <div><h2>Saldo impian</h2><strong className="metric-value"><AnimatedNumber value={balances[0]}/></strong></div>
-      <button className="button primary" onClick={() => edit('transactions')}><Plus size={17}/>Tambah transaksi</button>
+      <button className="button quiet" onClick={viewTransactions}>Lihat transaksi<ChevronRight size={16}/></button>
     </div><div className="goal-details"><div><small>Rasio tabungan · target ≥ 50%</small>
       <strong>{rate === null ? '—' : <AnimatedNumber value={rate} format={percentage}/>}</strong></div>
       {rate !== null && rate >= 50 && <span className="status good">Target tercapai</span>}
@@ -293,17 +300,10 @@ export function FinancePage({ state, financial, edit }) {
         : `Perubahan pengeluaran konsumtif ${percentage(creep)} dibanding bulan lalu.`}</p>
       <small>Periode ini {money(currentConsumption)} · Periode lalu {money(lastConsumption)}</small>
     </Card>
-    <Card><h2>Riwayat transaksi</h2>
-      {rows.length ? <ul className="records">{rows.slice(0, shown).map(tx => <li className="record" key={tx.id}>
-        <div><strong>{tx.category}</strong><small>{formatDate(tx.date, shortDate)} · {txTypes[tx.type]}{tx.note && ` · ${tx.note}`}</small></div>
-        <div className="record-actions"><strong>{['expense', 'allocation'].includes(tx.type) || tx.direction === 'decrease' ? '−' : tx.type === 'transfer' ? '' : '+'}{money(tx.amount)}</strong>{tx.editable && <EditButton onClick={() => edit('transactions', tx)}/>}</div>
-      </li>)}</ul> : <Empty action={() => edit('transactions')} label="Catat transaksi pertama">Belum ada transaksi.</Empty>}
-      {rows.length > shown && <button className="button quiet" onClick={() => setShown(value => value + 50)}>Lihat transaksi berikutnya</button>}
-    </Card>
     {archive?.balances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
       {archive.balances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
     </Card>}
-  </div>;
+  </>;
 }
 
 function Slider({ label, value, min = 0, max, step = 1, format, onChange }) {

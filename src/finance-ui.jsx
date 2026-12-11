@@ -1,0 +1,402 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
+import { formatDate, integer, isDate, money, uid } from './model';
+import { MAIN_GOAL_ID, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
+import {
+  deleteWallet, filteredTransactions, linkedDestination, moveWalletHistory, moveWalletOrder, needsReconciliation,
+  orderedWallets, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact,
+  transactionLabels, walletLabels, walletReferences
+} from './finance-actions';
+import { Card, DeleteButton, EditButton, Empty, Field, MoneyField, Select, TextArea, numberFrom } from './ui';
+import './finance.css';
+
+const walletIcons = { bank: CreditCard, ewallet: Wallet, cash: Banknote, other: Coins };
+const colorLabels = { forest: 'Hijau tua', lime: 'Limau', blue: 'Biru', violet: 'Ungu', amber: 'Kuning', rose: 'Merah muda', slate: 'Abu-abu' };
+const shortDate = { day: 'numeric', month: 'short', year: 'numeric' };
+const active = row => !row.archivedOn;
+const options = (items, label = item => item.name) => items.map(item => [item.id, label(item)]);
+const walletOption = wallet => wallet.name + (wallet.archivedOn ? ' · Arsip' : '');
+const metadata = () => ({ id: uid(), createdAt: new Date().toISOString() });
+const validAmount = value => {
+  const raw = (value || '').trim();
+  if (!/^-?(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw)) throw new Error('Masukkan nominal rupiah bulat, misalnya 150000 atau -150000.');
+  const amount = Number(raw.replaceAll('.', ''));
+  if (!Number.isSafeInteger(amount)) throw new Error('Nominal melebihi batas rupiah yang didukung.');
+  return amount;
+};
+const destinationKey = destination => destination ? `${destination.type}:${destination.id}` : '';
+function decodeDestination(key) {
+  if (!key) return undefined;
+  const divider = key.indexOf(':');
+  return { type: key.slice(0, divider), id: key.slice(divider + 1) };
+}
+function goalName(goal, profile) {
+  return goal.id === MAIN_GOAL_ID ? profile.name : goal.name;
+}
+function destinationName(finance, destination, profile) {
+  if (!destination) return '';
+  if (destination.type === 'goal') {
+    const goal = finance.goals.find(item => item.id === destination.id);
+    return goal ? goalName(goal, profile) : '';
+  }
+  return finance.assets.find(item => item.id === destination.id)?.name || '';
+}
+const labelFor = (map, id) => map.get(id)?.name || '—';
+
+function useMobile() {
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const query = matchMedia('(max-width: 760px)');
+    const change = event => setMobile(event.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return mobile;
+}
+
+function WalletIcon({ wallet }) {
+  const Icon = walletIcons[wallet.kind];
+  return <span className="wallet-icon" data-color={wallet.color}><Icon size={20} aria-hidden="true"/></span>;
+}
+
+export function openWalletEditor(workspace, wallet) {
+  workspace.form({
+    title: wallet ? 'Ubah dompet' : 'Tambah dompet',
+    content: <>
+      <Field label="Nama dompet" name="name" maxLength={80} defaultValue={wallet?.name} required/>
+      <Select label="Jenis dompet" name="kind" options={WALLET_KINDS.map(kind => [kind, walletLabels[kind]])} defaultValue={wallet?.kind || 'bank'}/>
+      <Select label="Warna" name="color" options={WALLET_COLORS.map(color => [color, colorLabels[color]])} defaultValue={wallet?.color || 'forest'}/>
+      <Field label="Saldo awal (Rp)" name="opening" inputMode="text" defaultValue={integer.format(wallet?.openingBalance ?? 0)}/>
+    </>,
+    save: form => workspace.change(finance => saveWallet(finance, {
+      ...form, openingBalance: validAmount(form.opening || '0')
+    }, wallet, uid()), wallet ? 'Dompet diperbarui.' : 'Dompet ditambahkan.')
+  });
+}
+
+function ReconcileFields({ balance }) {
+  const [actual, setActual] = useState(integer.format(balance));
+  let difference;
+  try { difference = validAmount(actual) - balance; } catch { /* Show the difference once the amount is valid. */ }
+  return <>
+    <p className="muted">Saldo tercatat {money(balance)}.</p>
+    <Field label="Saldo yang ditemukan (Rp)" name="actual" value={actual} onChange={event => setActual(event.target.value)} required/>
+    {difference !== undefined && <p role="status">{difference === 0 ? 'Saldo cocok. Tanggal pencocokan akan diperbarui.'
+      : `Penyesuaian yang akan dicatat: ${difference < 0 ? '−' : '+'}${money(Math.abs(difference))}.`}</p>}
+  </>;
+}
+
+function openReconciliation(workspace, wallet, balance, date) {
+  workspace.form({
+    title: 'Cocokkan saldo', caption: 'Simpan pencocokan',
+    content: <ReconcileFields balance={balance}/>,
+    save: form => workspace.change(finance => reconcileWallet(finance, wallet.id, date, validAmount(form.actual), balance, metadata()),
+      'Pencocokan saldo disimpan.')
+  });
+}
+
+function WalletRemoval({ wallet, finance, financial }) {
+  const [strategy, setStrategy] = useState('archive');
+  const [targetId, setTargetId] = useState('');
+  const validTargets = orderedWallets(finance.wallets.filter(item => active(item) && item.id !== wallet.id));
+  const related = walletReferences(finance, wallet.id);
+  const target = validTargets.find(item => item.id === targetId);
+  const collision = target && related.some(tx => tx.type === 'transfer' && (tx.walletId === target.id || tx.toWalletId === target.id));
+  return <>
+    <p>{related.length} transaksi terkait dengan {wallet.name}. Pilih cara menyimpan riwayatnya.</p>
+    <Select label="Tindakan" name="strategy" value={strategy} onChange={event => setStrategy(event.target.value)}
+      options={validTargets.length ? [['archive', 'Arsipkan'], ['move', 'Pindahkan riwayat']] : [['archive', 'Arsipkan']]}/>
+    {strategy === 'archive'
+      ? <p className="muted">Dompet tetap ada dalam riwayat dan total saldo.</p>
+      : <>
+        <Select label="Dompet penerima" name="targetId" required value={targetId} onChange={event => setTargetId(event.target.value)}
+          options={[[ '', 'Pilih dompet tujuan' ], ...options(validTargets)]}/>
+        {target && <p role="status">{collision ? 'Ada transfer antara kedua dompet tersebut. Pilih dompet lain atau arsipkan.'
+          : `Pratinjau saldo ${target.name}: ${money(financial.wallets.get(target.id) + financial.wallets.get(wallet.id))}.`}</p>}
+      </>}
+  </>;
+}
+
+function requestWalletRemoval(workspace, finance, financial, wallet, date) {
+  if (!wallet.openingBalance && !walletReferences(finance, wallet.id).length) {
+    workspace.confirm({
+      title: 'Hapus dompet?', message: `Dompet ${wallet.name} akan dihapus.`, caption: 'Hapus',
+      run: () => workspace.change(current => deleteWallet(current, wallet.id), 'Dompet dihapus.', undefined, true)
+    });
+    return;
+  }
+  workspace.form({
+    title: 'Kelola riwayat dompet', caption: 'Terapkan',
+    content: <WalletRemoval {...{ wallet, finance, financial }}/>,
+    save: form => form.strategy === 'move'
+      ? workspace.change(current => moveWalletHistory(current, wallet.id, form.targetId), 'Riwayat dan saldo awal dipindahkan.', undefined, true)
+      : workspace.change(current => setWalletArchived(current, wallet.id, date), 'Dompet diarsipkan.', undefined, true)
+  });
+}
+
+function WalletDetail({ wallet, group, financial, date, actions }) {
+  const balance = financial.wallets.get(wallet.id);
+  const position = group.findIndex(item => item.id === wallet.id);
+  return <div className="finance-detail">
+    <div className="finance-heading"><WalletIcon wallet={wallet}/><div><h2>{wallet.name}</h2><small>{walletLabels[wallet.kind]}</small></div></div>
+    <div><p className="muted">Saldo saat ini</p><strong className="finance-detail-amount">{money(balance)}</strong>
+      {balance < 0 && <small className="wallet-negative">Saldo tercatat negatif. Periksa transaksi atau cocokkan saldo dompet.</small>}</div>
+    {active(wallet) ? <>
+      <div className="wallet-check" data-needs-check={needsReconciliation(wallet, date)}>
+        <div><strong>{needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Sudah dicocokkan'}</strong>
+          <small>{wallet.lastReconciledOn ? formatDate(wallet.lastReconciledOn, shortDate) : 'Belum pernah dicocokkan'}</small></div>
+        <button className="button quiet" onClick={() => actions.reconcile(wallet, balance)}>Sesuaikan</button>
+      </div>
+      <div className="record-actions">
+        <EditButton label="Ubah" onClick={() => actions.edit(wallet)}/>
+        <DeleteButton label="Hapus dompet" onClick={() => actions.remove(wallet)}/>
+        <button className="button quiet icon-button" aria-label="Naikkan urutan" disabled={position <= 0} onClick={() => actions.order(wallet, -1)}><ArrowUp size={17}/></button>
+        <button className="button quiet icon-button" aria-label="Turunkan urutan" disabled={position < 0 || position >= group.length - 1} onClick={() => actions.order(wallet, 1)}><ArrowDown size={17}/></button>
+      </div>
+    </> : <button className="button quiet" onClick={() => actions.unarchive(wallet)}>Aktifkan kembali</button>}
+  </div>;
+}
+
+export function WalletPage({ finance, financial, date, workspace }) {
+  const mobile = useMobile();
+  const [selected, setSelected] = useState('');
+  const wallets = orderedWallets(finance.wallets);
+  const available = wallets.filter(active), archived = wallets.filter(item => !active(item));
+  const detail = wallets.find(item => item.id === selected) || available[0] || archived[0];
+  const groupFor = wallet => available.filter(item => item.kind === wallet.kind);
+  const actions = {
+    edit: wallet => openWalletEditor(workspace, wallet),
+    remove: wallet => requestWalletRemoval(workspace, finance, financial, wallet, date),
+    reconcile: (wallet, balance) => openReconciliation(workspace, wallet, balance, date),
+    order: (wallet, offset) => workspace.immediate(current => moveWalletOrder(current, wallet.id, offset), 'Urutan dompet diperbarui.'),
+    unarchive: wallet => workspace.immediate(current => setWalletArchived(current, wallet.id, ''), 'Dompet diaktifkan.')
+  };
+  function choose(wallet) {
+    setSelected(wallet.id);
+    if (!mobile) return;
+    workspace.detail('Detail dompet', dismiss => <WalletDetail wallet={wallet} group={groupFor(wallet)} {...{ financial, date }}
+      actions={Object.fromEntries(Object.entries(actions).map(([key, action]) => [key, (...args) => dismiss(() => action(...args))]))}/>);
+  }
+  const rows = entries => <ul className="finance-rows">{entries.map(wallet => <li key={wallet.id}>
+    <button className="finance-row" aria-pressed={!mobile && detail?.id === wallet.id} onClick={() => choose(wallet)}>
+      <WalletIcon wallet={wallet}/><span><strong>{wallet.name}</strong><small>
+        {wallet.archivedOn ? 'Arsip' : needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Sudah dicocokkan'}</small></span>
+      <strong className="finance-row-amount">{money(financial.wallets.get(wallet.id))}</strong><ChevronRight size={16} aria-hidden="true"/>
+    </button>
+  </li>)}</ul>;
+  return <>
+    <Card className="feature-card"><div className="card-heading"><div><h2>Total saldo dompet</h2>
+      <strong className="metric-value">{money(financial.walletTotal)}</strong>
+      <small>{available.length} dompet aktif{archived.length ? ` · ${archived.length} arsip` : ''}</small></div>
+      <button className="button primary" onClick={() => openWalletEditor(workspace)}><Plus size={17}/>Tambah dompet</button>
+    </div></Card>
+    <div className="finance-split">
+      <div className="page-stack">
+        {WALLET_KINDS.map(kind => {
+          const entries = available.filter(item => item.kind === kind);
+          return entries.length > 0 && <Card key={kind}><h2>{walletLabels[kind]}</h2>{rows(entries)}</Card>;
+        })}
+        {!available.length && <Card><Empty>Belum ada dompet aktif.</Empty></Card>}
+        {archived.length > 0 && <Card><h2>Dompet arsip</h2>{rows(archived)}</Card>}
+      </div>
+      {!mobile && detail && <Card className="finance-detail-panel"><WalletDetail wallet={detail}
+        group={groupFor(detail)} {...{ financial, date, actions }}/></Card>}
+    </div>
+  </>;
+}
+
+function TransactionFields({ finance, profile, date, lastWalletId, original }) {
+  const wallets = orderedWallets(finance.wallets.filter(row => active(row) || row.id === original?.walletId || row.id === original?.toWalletId));
+  const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId)
+    || wallets.find(active);
+  const [type, setType] = useState(original?.type || 'expense');
+  const [walletId, setWallet] = useState(original?.walletId || preferred?.id || '');
+  const [entryDate, setDate] = useState(original?.date || date);
+  const [subcategoryId, setSubcategory] = useState(original?.subcategoryId || '');
+  const [destination, setDestination] = useState(destinationKey(original?.destination));
+  const isCategorized = ['income', 'expense', 'allocation'].includes(type);
+  const categories = new Map(finance.categories.map(item => [item.id, item.role]));
+  const subcategories = finance.subcategories.filter(item => {
+    if (!active(item) && item.id !== original?.subcategoryId) return false;
+    const role = categories.get(item.categoryId);
+    return type === 'income' ? role === 'income' : type === 'allocation' ? role === 'savings' : role !== 'income';
+  });
+  const selected = subcategories.find(item => item.id === subcategoryId);
+  const link = isDate(entryDate) && selected ? linkedDestination(finance, selected.id, entryDate) : undefined;
+  const unchangedExpense = original?.type === 'expense' && original.date === entryDate && original.subcategoryId === selected?.id;
+  const activeDestination = type === 'allocation' ? decodeDestination(destination)
+    : type === 'expense' && !unchangedExpense ? link : undefined;
+  const destinationOptions = [
+    ...finance.goals.filter(item => active(item) || original?.destination?.type === 'goal' && item.id === original.destination.id)
+      .map(item => [`goal:${item.id}`, `Tujuan · ${goalName(item, profile)}`]),
+    ...finance.assets.filter(item => active(item) || original?.destination?.type === 'asset' && item.id === original.destination.id)
+      .map(item => [`asset:${item.id}`, `Aset · ${item.name}`])
+  ];
+  function chooseSubcategory(id) {
+    setSubcategory(id);
+    if (type === 'allocation' && isDate(entryDate)) {
+      const next = linkedDestination(finance, id, entryDate);
+      if (next) setDestination(destinationKey(next));
+    }
+  }
+  return <>
+    <MoneyField label="Nominal (Rp)" name="amount" initial={original?.amount} required initialFocus/>
+    <Select label="Jenis" name="type" options={TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])}
+      value={type} onChange={event => { setType(event.target.value); setSubcategory(''); }}/>
+    <Select label={type === 'transfer' ? 'Dompet asal' : 'Dompet'} name="walletId" required
+      options={[[ '', 'Pilih dompet' ], ...options(wallets, walletOption)]} value={walletId} onChange={event => setWallet(event.target.value)}/>
+    {type === 'transfer' && <Select label="Dompet tujuan" name="toWalletId" required
+      options={[[ '', 'Pilih dompet tujuan' ], ...options(wallets.filter(item => item.id !== walletId), walletOption)]}
+      defaultValue={original?.toWalletId || ''}/>}
+    {type === 'adjustment' && <Select label="Arah penyesuaian" name="direction"
+      options={[[ 'increase', 'Tambah saldo' ], [ 'decrease', 'Kurangi saldo' ]]} defaultValue={original?.direction || 'increase'}/>}
+    <Field label="Tanggal" type="date" name="date" required value={entryDate} onChange={event => setDate(event.target.value)}/>
+    {isCategorized && <Select label="Subkategori" name="subcategoryId" value={selected?.id || ''}
+      onChange={event => chooseSubcategory(event.target.value)} options={[[ '', 'Tanpa subkategori' ], ...options(subcategories)]}/>}
+    {type === 'allocation' && <Select label="Tujuan atau aset" name="destination" required value={destination}
+      onChange={event => setDestination(event.target.value)} options={[[ '', 'Pilih tujuan atau aset' ], ...destinationOptions]}/>}
+    {activeDestination && <p className="finance-path" role="status">
+      {wallets.find(item => item.id === walletId)?.name || 'Dompet'} → {selected?.name || 'Alokasi langsung'} → {destinationName(finance, activeDestination, profile)}
+      {type === 'expense' && ' · Dicatat sebagai alokasi'}
+    </p>}
+    <TextArea label="Catatan" name="note" maxLength={500} defaultValue={original?.note}/>
+    <Field label="Tag (pisahkan dengan koma)" name="tags" maxLength={300} defaultValue={original?.tags.join(', ')}/>
+  </>;
+}
+
+export function openTransactionEditor(workspace, state, date, lastWalletId, original) {
+  const { finance, profile } = state;
+  if (!original && !finance.wallets.some(active)) {
+    openWalletEditor(workspace);
+    workspace.notify('Tambahkan dompet aktif untuk mulai mencatat transaksi.');
+    return;
+  }
+  workspace.form({
+    title: original ? 'Ubah transaksi' : 'Catat transaksi',
+    content: <TransactionFields {...{ finance, profile, date, lastWalletId, original }}/>,
+    save: form => workspace.change(current => {
+      const amount = numberFrom(form.amount);
+      if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal harus lebih dari nol.');
+      return saveTransaction(current, {
+        ...form, amount, tags: original && form.tags === original.tags.join(', ') ? original.tags : form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
+        destination: decodeDestination(form.destination)
+      }, original, metadata());
+    }, original ? 'Transaksi diperbarui.' : 'Transaksi dicatat.', form.walletId)
+  });
+}
+
+function TransactionDetail({ entry, indexes, profile, finance, edit, remove }) {
+  const { wallets, subcategories } = indexes;
+  const amount = transactionImpact(entry);
+  const destination = destinationName(finance, entry.destination, profile);
+  return <div className="finance-detail">
+    <div><h2>{entry.note || transactionLabels[entry.type]}</h2><small>{transactionLabels[entry.type]}</small></div>
+    <strong className="finance-detail-amount" data-positive={amount > 0}>
+      {amount > 0 ? '+' : amount < 0 ? '−' : ''}{money(entry.amount)}
+    </strong>
+    <dl className="finance-facts">
+      <div><dt>Tanggal</dt><dd>{formatDate(entry.date, shortDate)}</dd></div>
+      <div><dt>{entry.toWalletId ? 'Dompet asal' : 'Dompet'}</dt><dd>{labelFor(wallets, entry.walletId)}</dd></div>
+      {entry.toWalletId && <div><dt>Dompet tujuan</dt><dd>{labelFor(wallets, entry.toWalletId)}</dd></div>}
+      {entry.subcategoryId && <div><dt>Subkategori</dt><dd>{labelFor(subcategories, entry.subcategoryId)}</dd></div>}
+      {destination && <div><dt>Alokasi ke</dt><dd>{destination}</dd></div>}
+      {entry.tags.length > 0 && <div><dt>Tag</dt><dd>{entry.tags.join(', ')}</dd></div>}
+    </dl>
+    <div className="record-actions"><EditButton label="Ubah" onClick={() => edit(entry)}/>
+      <DeleteButton label="Hapus transaksi" onClick={() => remove(entry)}/></div>
+  </div>;
+}
+
+const initialFilters = { search: '', time: 'all', wallet: '', type: '', subcategory: '', tag: '', from: '', to: '' };
+
+export function TransactionsPage({ finance, profile, financial, workspace, record }) {
+  const mobile = useMobile();
+  const [filters, setFilters] = useState(initialFilters);
+  const [selected, setSelected] = useState('');
+  const [limit, setLimit] = useState(50);
+  const [showFilters, setShowFilters] = useState(false);
+  const indexes = useMemo(() => ({
+    wallets: new Map(finance.wallets.map(item => [item.id, item])),
+    subcategories: new Map(finance.subcategories.map(item => [item.id, item]))
+  }), [finance.wallets, finance.subcategories]);
+  const ordered = useMemo(() => [...finance.transactions].sort((a, b) =>
+    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)), [finance.transactions]);
+  const tags = useMemo(() => [...new Set(ordered.flatMap(item => item.tags))].sort((a, b) => a.localeCompare(b, 'id')), [ordered]);
+  const filtered = useMemo(() => filteredTransactions(ordered, filters, financial.currentPeriod),
+    [ordered, filters, financial.currentPeriod]);
+  const groups = useMemo(() => {
+    const days = new Map();
+    for (const [index, entry] of filtered.entries()) {
+      if (!days.has(entry.date)) days.set(entry.date, { date: entry.date, rows: [], total: 0n });
+      const day = days.get(entry.date);
+      if (index < limit) day.rows.push(entry);
+      day.total += BigInt(transactionImpact(entry, filters.wallet));
+    }
+    return [...days.values()].filter(day => day.rows.length);
+  }, [filtered, filters.wallet, limit]);
+  const invalidRange = filters.time === 'custom' && filters.from && filters.to && filters.from > filters.to;
+  const entry = filtered.find(item => item.id === selected) || filtered[0];
+  const filter = key => ({ value: filters[key], onChange: event => {
+    setFilters(previous => ({ ...previous, [key]: event.target.value }));
+    setLimit(50);
+  }});
+  const detailProps = { indexes, profile, finance, edit: record, remove: item => workspace.removeTransaction(item.id) };
+  function choose(item) {
+    setSelected(item.id);
+    if (mobile) workspace.detail('Detail transaksi', dismiss => <TransactionDetail entry={item} {...detailProps}
+      edit={row => dismiss(() => record(row))} remove={row => dismiss(() => workspace.removeTransaction(row.id))}/>);
+  }
+  return <>
+    <div className="finance-toolbar">
+      <Field label="Cari catatan"><div className="finance-search"><Search size={16} aria-hidden="true"/>
+        <input placeholder="Cari catatan transaksi" {...filter('search')}/></div></Field>
+      <button className="button quiet" aria-expanded={showFilters} onClick={() => setShowFilters(value => !value)}><ListFilter size={17}/>Filter</button>
+    </div>
+    <div className="finance-filters" data-expanded={showFilters}>
+      <Select label="Waktu" options={[[ 'all', 'Semua waktu' ], [ 'current', 'Periode ini' ], [ 'custom', 'Rentang tanggal' ]]} {...filter('time')}/>
+      <Select label="Dompet" options={[[ '', 'Semua dompet' ], ...options(orderedWallets(finance.wallets), walletOption)]} {...filter('wallet')}/>
+      <Select label="Jenis" options={[[ '', 'Semua jenis' ], ...TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])]} {...filter('type')}/>
+      <Select label="Subkategori" options={[[ '', 'Semua subkategori' ], ...options(finance.subcategories)]} {...filter('subcategory')}/>
+      <Select label="Tag" options={[[ '', 'Semua tag' ], ...tags]} {...filter('tag')}/>
+      {filters.time === 'custom' && <>
+        <Field label="Dari tanggal" type="date" {...filter('from')}/>
+        <Field label="Sampai tanggal" type="date" {...filter('to')}/>
+      </>}
+      <button className="button quiet" onClick={() => { setFilters(initialFilters); setLimit(50); }}>Reset filter</button>
+    </div>
+    <div className="finance-split">
+      <div className="page-stack">
+        {!groups.length && <Card><Empty>{invalidRange ? 'Tanggal awal harus sama dengan atau sebelum tanggal akhir.' : 'Belum ada transaksi untuk pilihan ini.'}</Empty></Card>}
+        {groups.map(group => <Card key={group.date}>
+          <div className="card-heading"><h2>{formatDate(group.date, shortDate)}</h2>
+            <strong aria-label="Total bersih harian" data-positive={group.total > 0n}>{group.total > 0n ? '+' : ''}{money(group.total)}</strong></div>
+          <ul className="finance-rows">{group.rows.map(item => {
+            const amount = transactionImpact(item, filters.wallet);
+            const destination = item.toWalletId ? ` → ${labelFor(indexes.wallets, item.toWalletId)}` : '';
+            return <li key={item.id}><button className="finance-row" aria-pressed={!mobile && item.id === entry?.id} onClick={() => choose(item)}>
+              <span className="wallet-icon" data-color="forest"><ArrowLeftRight size={18} aria-hidden="true"/></span>
+              <span><strong>{item.note || transactionLabels[item.type]}</strong>
+                <small>{labelFor(indexes.wallets, item.walletId)}{destination}{item.subcategoryId && ` · ${labelFor(indexes.subcategories, item.subcategoryId)}`}</small></span>
+              <strong className="finance-row-amount" data-positive={amount > 0}>{amount > 0 ? '+' : amount < 0 ? '−' : ''}{money(item.amount)}</strong>
+              <ChevronRight size={16} aria-hidden="true"/>
+            </button></li>;
+          })}</ul>
+        </Card>)}
+        {filtered.length > limit && <button className="button quiet" onClick={() => setLimit(value => value + 50)}>Lihat transaksi berikutnya</button>}
+      </div>
+      {!mobile && entry && <Card className="finance-detail-panel"><TransactionDetail {...detailProps} entry={entry}/></Card>}
+    </div>
+  </>;
+}
+
+export function FinanceNavigation({ value, select, record }) {
+  return <>
+    <div className="finance-nav-row">
+      <nav className="finance-nav" aria-label="Menu Keuangan">
+        {['Ringkasan', 'Dompet', 'Transaksi'].map(tab => <button className="button quiet" key={tab}
+          aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
+      </nav>
+      <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
+    </div>
+  </>;
+}

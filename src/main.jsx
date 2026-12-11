@@ -8,7 +8,8 @@ import { editorConfig, quickStep } from './editors';
 import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
 import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
-import { legacyOpening, writeLegacyOpening, writeLegacyTransaction } from './finance-bridge';
+import { legacyOpening, writeLegacyOpening } from './finance-bridge';
+import { openTransactionEditor } from './finance-ui';
 import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
 
@@ -244,7 +245,6 @@ function App() {
     return commit({ ...current.current, [section]: value });
   }
   function update(section, item) {
-    if (section === 'transactions') return commitFinance(writeLegacyTransaction(current.current.finance, item));
     const list = sectionItems(section);
     if (section === 'reviews' && list.some(old => old.date === item.date && old.id !== item.id)) {
       throw new Error('Review untuk minggu ini sudah ada. Edit review yang tersimpan.');
@@ -431,6 +431,33 @@ function App() {
     <button type="button" className="button quiet" onClick={() => downloadBackup(current.current)}>Unduh cadangan</button></div>;
   const openBackup = () => setDialog({ title: 'Cadangan data', backup: true });
   const acknowledgeBadge = id => setNewlyUnlocked(existing => existing.filter(value => value !== id));
+  function updateFinance(apply, message, walletId, reversible = false) {
+    const previous = current.current.finance;
+    const next = apply(previous);
+    if (!commit(readBackup({ ...current.current, finance: next }))) return false;
+    if (walletId) setPrefs({ lastWalletId: walletId });
+    if (message) notify(message, reversible ? () => {
+      if (current.current.finance !== next) {
+        notify('Perubahan dompet tidak bisa diurungkan karena data keuangan sudah berubah.');
+        return;
+      }
+      if (commitFinance(previous)) notify('Perubahan dompet diurungkan.');
+    } : undefined);
+    return true;
+  }
+  const financeWorkspace = {
+    form: config => setDialog({ ...config, mobileSheet: true, dialogKey: uid() }),
+    detail: (title, content) => setDialog({ title, content, sheet: true, dialogKey: uid() }),
+    confirm: ask,
+    notify,
+    change: updateFinance,
+    immediate: (apply, message) => {
+      try { updateFinance(apply, message); } catch (error) { notify(error.message); }
+    },
+    removeTransaction: id => remove('transactions', id)
+  };
+  const recordTransaction = entry => openTransactionEditor(financeWorkspace,
+    current.current, today(), prefsRef.current.lastWalletId, entry);
   const Page = navigation[tab][2];
   const primary = [0, 2, 3];
   const secondary = [1, 4, 5, 6, 7];
@@ -470,7 +497,7 @@ function App() {
         <Tunas variant="header" {...tunas}/>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep }}
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace }}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>
@@ -484,7 +511,7 @@ function App() {
       title: 'Fokus dua menit', sheet: true, beforeClose: () => { focusRun.current = null; },
       content: dismiss => <FocusTimer name={focus.step.name} onComplete={() => finishFocus(focus)} close={() => dismiss()}/>
     }} close={() => { focusRun.current = null; setFocus(null); }}/>}
-    {dialog && <Dialog config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
+    {dialog && <Dialog key={dialog.dialogKey} config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
       feedback={confirmation ? null : storageFeedback} close={() => { setStorageBlocked(false); setDialog(null); }}/>}
     {confirmation && <Dialog config={{
       title: confirmation.title, caption: confirmation.caption, content: <p>{confirmation.message}</p>,
