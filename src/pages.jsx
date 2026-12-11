@@ -8,15 +8,15 @@ import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
   Progress, ProgressRing, Select
 } from './ui';
-import { Badges, Tunas } from './engagement-ui';
+import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
 const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alokasi ke Impian' };
 const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
-function StepList({ items, date, edit, toggle, remove, startFocus, showEmptyAction = true }) {
-  if (!items.length) return <Empty action={showEmptyAction ? () => edit('steps') : undefined} label="Buat langkah">{emptySteps}</Empty>;
+function StepList({ items, date, edit, toggle, remove, startFocus, emptyContent }) {
+  if (!items.length) return emptyContent ?? <Empty action={() => edit('steps')} label="Buat langkah">{emptySteps}</Empty>;
   return <ul className="records">{items.map(step => <li className="record" key={step.id}>
     <label className="step-check">
       <input type="checkbox" checked={isDone(step, date)} onChange={() => toggle(step)} aria-label={step.name}/>
@@ -62,7 +62,22 @@ function Onboarding({ state, edit }) {
   </Card>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus }) {
+function QuickStep({ save }) {
+  return <div className="quick-step">
+    <div className="quick-step-art"><TunasArt stage={0} happy={false}/></div>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (save(new FormData(form).get('name'))) form.reset();
+    }}>
+      <label className="sr-only" htmlFor="quick-step-name">Tulis langkah pertamamu</label>
+      <input id="quick-step-name" name="name" maxLength={250} required pattern={'.*\\S.*'} enterKeyHint="done" placeholder="Tulis langkah pertamamu…"/>
+      <small>Tekan Enter untuk menyimpan.</small>
+    </form>
+  </div>;
+}
+
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -91,7 +106,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
     : goal.days === 0 ? 'Target jatuh hari ini' : 'Tenggat telah lewat';
   return <div className="page-stack">
     <section className="hero opening-hero" data-compact={hasSteps}>
-      <div className="flex flex-wrap items-center justify-between gap-3" data-opening-item="greeting">
+      <div className="today-hero-copy"><div className="flex flex-wrap items-center justify-between gap-3" data-opening-item="greeting">
         <p className="eyebrow">{greeting}</p>
         <button className="hero-badge" onClick={() => edit('profile')}>{goal.days > 0
           ? <><AnimatedNumber value={goal.days} format={integer.format} opening={opening} introOnly/> hari menuju target</>
@@ -106,10 +121,11 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
           <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
         </div>
       </div>
-      <Tunas variant="hero" {...tunas}/>
+      </div><Tunas variant="hero" {...tunas}/>
     </section>
     <div className="two-col daily-layout" data-opening-item="steps">
-      <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} showEmptyAction={false} {...{ date, edit, toggle, remove, startFocus }}/></Card>
+      <Card className={currentSteps.length ? '' : 'today-steps-empty'}><h2>Langkah hari ini</h2>
+        <StepList items={currentSteps.slice(0, 5)} emptyContent={<QuickStep save={addQuickStep}/>} {...{ date, edit, toggle, remove, startFocus }}/></Card>
       <Card className="today-week">
         <h2>7 hari terakhir</h2>
         <Calendar date={date} counts={counts} days={7}/>
@@ -117,10 +133,10 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
         <div className="today-week-summary">
           <div><strong>{integer.format(weeklyTotal)}</strong><small>Langkah selesai</small></div>
           <div><strong>{activeDays} dari 7</strong><small>Hari aktif</small></div>
-          <div><div className="streak"><Flame size={18} className="streak-flame" aria-hidden="true"/>
-            <strong className="streak-number"><span data-streak-roll={roll ? '' : undefined}>
+          <div><strong className="streak-number"><Flame size={16} className="streak-flame" aria-hidden="true"/>
+            <span data-streak-roll={roll ? '' : undefined}>
               <AnimatedNumber value={streak} format={integer.format} opening={opening} introOnly/> hari
-            </span></strong></div><small>Berturut-turut</small></div>
+            </span></strong><small>Berturut-turut</small></div>
         </div>
       </Card>
     </div>

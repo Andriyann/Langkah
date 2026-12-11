@@ -49,6 +49,11 @@
   --today-title: clamp(2rem, 4.2vw, 3.625rem);
   --today-title-compact: clamp(1.75rem, 3.4vw, 2.875rem);
   --calendar-today-ring: var(--focus-ring);
+  --sidebar-item-inset: .6875rem;
+  --tunas-hero-size: clamp(10rem, 17vw, 12.5rem);
+  --tunas-mobile-size: clamp(5rem, 24vw, 7rem);
+  --tunas-hint-bg: var(--lime);
+  --tunas-hint-text: var(--lime-text);
   font-family: var(--font-ui);
   font-variant-numeric: var(--font-numeric);
   color: var(--text);
@@ -97,15 +102,15 @@ p, small { overflow-wrap: anywhere; }
   padding: 30px 17px 20px;
   display: flex;
   flex-direction: column;
-  gap: 34px;
+  gap: var(--space-6);
   overflow: auto;
   z-index: 3;
 }
-.app-logo { display: flex; align-items: center; gap: 10px; font-size: 1.48rem; font-weight: 790; letter-spacing: -.05em; padding-inline: 8px; }
+.app-logo { display: flex; align-items: center; gap: 10px; font-size: 1.48rem; font-weight: 790; letter-spacing: -.05em; min-height: var(--tap-min); padding-inline: var(--sidebar-item-inset); }
 .app-logo span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--lime); color: var(--forest); }
 .sidebar nav { display: grid; gap: 4px; }
 .sidebar nav button, .sidebar-footer button, .sidebar-footer a {
-  display: flex; width: 100%; align-items: center; text-align: left; gap: 11px; padding: 10px 11px; border-radius: 10px; font-size: .88rem; font-weight: 620; white-space: nowrap;
+  display: flex; width: 100%; align-items: center; text-align: left; gap: 11px; padding: 10px var(--sidebar-item-inset); border-radius: var(--radius-control); font-size: .88rem; font-weight: 620; white-space: nowrap;
 }
 .sidebar nav button:hover, .sidebar-footer button:hover, .sidebar-footer a:hover { background: var(--soft); }
 .sidebar nav [aria-current=page], .sidebar nav [aria-current=page]:hover { background: var(--lime); color: var(--forest); }
@@ -482,18 +487,30 @@ button[aria-pressed=true] svg { color: var(--good); }
 .onboarding .button.onboarding-step { color: var(--text); }
 
 /* Tunas, fokus, dan pengaturan */
-.opening-hero { position: relative; padding-inline-end: calc(var(--today-hero-pad) + 76px); }
+.opening-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(var(--space-3), 4vw, var(--space-12));
+}
+.today-hero-copy { min-width: 0; }
 .tunas { position: relative; color: var(--text); }
-.tunas-hero { position: absolute; right: var(--today-hero-pad); top: 50%; transform: translateY(-50%); }
-.tunas-sidebar { margin-bottom: var(--space-2); }
+.tunas-hero { justify-self: center; }
+.sidebar-streak { display: flex; align-items: center; gap: var(--space-3); padding-inline: var(--sidebar-item-inset); margin-bottom: var(--space-2); }
+.sidebar-streak strong { display: flex; align-items: center; gap: var(--space-1); color: var(--text); }
+.sidebar-streak strong svg { color: var(--good); }
+.sidebar-streak small { display: block; }
 .tunas-header { display: none; }
 .tunas .tunas-button {
   display: grid; place-items: center; width: 48px; min-height: var(--tap-min);
   border-radius: var(--radius-control); background: var(--soft);
 }
-.tunas-hero .tunas-button { width: 74px; height: 74px; border-radius: var(--radius-feature); background: rgb(255 255 255 / 10%); }
+.tunas-hero .tunas-button {
+  width: var(--tunas-hero-size); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgb(217 242 126 / 18%) 0 36%, rgb(217 242 126 / 7%) 37% 61%, transparent 62%);
+}
 .tunas-body { display: block; width: 36px; height: 36px; }
-.tunas-hero .tunas-body { width: 66px; height: 66px; animation: tunas-idle 4.5s var(--ease-standard) infinite; }
+.tunas-hero .tunas-body { width: 100%; height: 100%; animation: tunas-idle 4.5s var(--ease-standard) infinite; }
 .tunas-hero .tunas-eyes { transform-box: fill-box; transform-origin: center; animation: tunas-blink 11s linear infinite; }
 .tunas [data-tunas-react] { animation: tunas-react 360ms var(--ease-spring) both; }
 .tunas-tip {
@@ -545,12 +562,32 @@ button[aria-pressed=true] svg { color: var(--good); }
 @media (max-width: 760px) {
   .tunas-header { display: block; }
   .tunas-sidebar { display: none; }
-  .opening-hero { padding-inline-end: calc(var(--today-hero-pad) + 54px); }
-  .tunas-hero .tunas-button { width: 52px; height: 52px; }
-  .tunas-hero .tunas-body { width: 49px; height: 49px; }
+  .tunas-hero .tunas-button { width: var(--tunas-mobile-size); }
   .record:has([aria-label^="Mulai fokus"]) { flex-wrap: wrap; }
   .record:has([aria-label^="Mulai fokus"]) .record-actions { margin-inline-start: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tunas-body, .tunas-eyes, .badge-item { animation: none !important; }
 }
+
+.tunas-hint {
+  position: absolute; z-index: 2; inset: auto 0 0 auto;
+  inline-size: max-content; max-inline-size: min(55vw, 13rem); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control); background: var(--tunas-hint-bg); color: var(--tunas-hint-text);
+  font-size: var(--text-xs); line-height: 1.35; box-shadow: var(--shadow-raised);
+  pointer-events: none; animation: enter var(--motion-enter) var(--ease-enter) both;
+}
+.today-steps-empty { align-self: start; }
+.quick-step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+.quick-step-art { display: grid; place-items: center; border-radius: var(--radius-card); width: 62px; height: 62px; background: var(--soft); }
+.quick-step-art svg { width: 50px; height: 50px; }
+.quick-step form { display: grid; gap: var(--space-1); }
+.quick-step input {
+  min-inline-size: 0; inline-size: 100%; min-height: var(--tap-min); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control); border-radius: var(--radius-control);
+  color: var(--text); background: var(--panel);
+}
+.quick-step input::placeholder { color: var(--muted); }
+.today-week-summary strong, .today-week-summary strong.streak-number { display: block; white-space: nowrap; line-height: 1.35; }
+.today-week-summary .streak-flame { display: inline-block; margin-inline-end: var(--space-1); vertical-align: -.15em; color: var(--good); }
+.settings-account { display: flex; flex-wrap: wrap; gap: var(--space-2); }

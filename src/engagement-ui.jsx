@@ -5,7 +5,7 @@ import { Card, Field, Heading } from './ui';
 
 const forms = ['Tunas', 'Dua daun', 'Semak kecil', 'Pohon muda'];
 
-function TunasArt({ stage, happy }) {
+export function TunasArt({ stage, happy }) {
   return <svg viewBox="0 0 90 90" aria-hidden="true">
     <ellipse cx="45" cy="78" rx="23" ry="4" fill="#102d20" opacity=".25"/>
     <path d="M45 76c-2-18 1-36 4-52" stroke="#294e32" strokeWidth={stage === 3 ? 8 : 5} fill="none" strokeLinecap="round"/>
@@ -21,19 +21,35 @@ function TunasArt({ stage, happy }) {
   </svg>;
 }
 
-export function Tunas({ variant, stage, interaction, openTip, saveTip, closeTip, reaction, tipDate }) {
+export function Tunas({ variant, stage, interaction, openTip, saveTip, closeTip, reaction, tipDate, hintSeen }) {
   const [bounce, setBounce] = useState(0);
   const id = useId();
   const button = useRef(null);
   const opened = interaction?.anchor === variant;
   const tip = opened ? interaction.tip : null;
   const hero = variant === 'hero';
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hero || hintSeen.current || interaction) return;
+    const show = setTimeout(() => {
+      hintSeen.current = true;
+      setHint(true);
+    }, 2800);
+    return () => clearTimeout(show);
+  }, [hero, hintSeen, interaction]);
+  useEffect(() => {
+    if (!hint) return;
+    const hide = setTimeout(() => setHint(false), 4200);
+    return () => clearTimeout(hide);
+  }, [hint]);
   const happy = opened || reaction?.kind === 'step' || reaction?.kind === 'milestone';
   return <div className={`tunas tunas-${variant}`} onKeyDown={event => {
     if (opened && event.key === 'Escape') { closeTip(); button.current?.focus(); }
   }}>
     <button ref={button} className="tunas-button" aria-label={`Tip Tunas, ${forms[stage]}`} aria-expanded={opened}
       aria-controls={opened ? id : undefined} onClick={() => {
+        hintSeen.current = true;
+        setHint(false);
         setBounce(value => value + 1);
         if (opened) closeTip(); else openTip(variant);
       }}>
@@ -42,6 +58,7 @@ export function Tunas({ variant, stage, interaction, openTip, saveTip, closeTip,
         <TunasArt stage={stage} happy={happy}/>
       </span>
     </button>
+    {hero && hint && !interaction && !reaction && <span className="tunas-hint" aria-hidden="true">Ketuk Tunas untuk membaca tip</span>}
     {hero && reaction && <span className="tunas-reaction" role="status">{reaction.message}</span>}
     {opened && <section id={id} className="tunas-tip" aria-label="Tip Tunas">
       <div className="tunas-tip-title"><strong>{tip?.category === 'surprise' ? 'Kejutan Tunas' : 'Tip dari Tunas'}</strong>
@@ -127,7 +144,7 @@ export function FocusTimer({ name, onComplete, close, duration = 120_000 }) {
   </div>;
 }
 
-export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBackup, notify }) {
+export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBackup, notify, accountControls }) {
   const settingRows = [
     ['quiet', 'Mode tenang', 'Kurangi gerakan dan matikan animasi diam serta perayaan.'],
     ['vibration', 'Getar', 'Getaran singkat saat langkah diselesaikan, jika perangkat mendukung.'],
@@ -153,6 +170,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
     </form></Card>
     <Card><h2>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
       <button className="button quiet settings-save" onClick={openBackup}><Download size={16}/>Cadangan data</button></Card>
+    {accountControls && <Card><h2>Akun</h2><div className="settings-account">{accountControls}</div></Card>}
   </div>;
 }
 

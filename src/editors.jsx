@@ -20,6 +20,12 @@ function required(value, message = 'Isi kolom wajib terlebih dahulu.') {
   if (!value) throw new Error(message);
   return value;
 }
+const stepDefaults = { cue: '', category: 'Diri', track: tracks[2], minutes: 2, repeat: 'once', date: '' };
+
+export function quickStep(name) {
+  return editors.steps.parse({ ...stepDefaults, name: name.trim() }, {});
+}
+
 const editors = {
   profile: {
     title: 'Edit impian utama',
@@ -50,10 +56,10 @@ const editors = {
     title: 'Langkah',
     fields: item => <>{nameField(item, 'Tindakan kecil')}
       <Field label="Pemicu atau waktu pelaksanaan" name="cue" defaultValue={item.cue} maxLength={250}/>
-      <Select label="Kategori" name="category" options={categories} defaultValue={item.category || 'Diri'}/>
-      <Select label="Jalur aksi" name="track" options={tracks} defaultValue={item.track || tracks[2]}/>
-      <Field label="Estimasi durasi (menit)" name="minutes" type="number" min="1" max="1440" defaultValue={item.minutes || 2} required/>
-      <Select label="Ulangi" name="repeat" options={[[ 'once', 'Sekali' ], [ 'daily', 'Setiap hari' ]]} defaultValue={item.repeat || 'once'}/>
+      <Select label="Kategori" name="category" options={categories} defaultValue={item.category || stepDefaults.category}/>
+      <Select label="Jalur aksi" name="track" options={tracks} defaultValue={item.track || stepDefaults.track}/>
+      <Field label="Estimasi durasi (menit)" name="minutes" type="number" min="1" max="1440" defaultValue={item.minutes || stepDefaults.minutes} required/>
+      <Select label="Ulangi" name="repeat" options={[[ 'once', 'Sekali' ], [ 'daily', 'Setiap hari' ]]} defaultValue={item.repeat || stepDefaults.repeat}/>
       <Field label="Tanggal mulai (opsional)" name="date" type="date" defaultValue={item.date}/>
     </>,
     parse: (form, item) => ({ ...form, name: required(form.name), minutes: +form.minutes, done: item.done || [] })

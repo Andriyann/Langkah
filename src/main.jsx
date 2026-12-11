@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Footprints,
+import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Flame, Footprints,
   Ellipsis, House, LogOut, NotebookPen, Settings, ShieldCheck, Upload, Wallet } from 'lucide-react';
 import { activity, consecutive, finances, formatDate, initialState, isDone, plan, readBackup, sampleData, today, uid } from './model';
 import { DreamsPage, FinancePage, LifePage, ReflectionPage, SimulationPage, StepsPage, TodayPage } from './pages';
-import { editorConfig } from './editors';
+import { editorConfig, quickStep } from './editors';
 import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
 import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
@@ -93,6 +93,7 @@ function App() {
   const [reaction, setReaction] = useState(null);
   const [focus, setFocus] = useState(null);
   const focusRun = useRef(null);
+  const tunasHintSeen = useRef(false);
   const audioContext = useRef(null);
   const [celebration, setCelebration] = useState(false);
   const celebrated = useRef(new Set());
@@ -229,6 +230,12 @@ function App() {
       ? list.map(old => old.id === item.id ? item : old)
       : [...list, { ...item, id: uid() }];
     return setSection(section, next);
+  }
+  function addQuickStep(name) {
+    if (!name.trim()) return false;
+    if (!update('steps', quickStep(name))) return false;
+    notify('Langkah ditambahkan.');
+    return true;
   }
   function ask(config) {
     setConfirmation(config);
@@ -395,7 +402,7 @@ function App() {
   function saveTip(tip) {
     edit('lessons', { name: tip.category === 'surprise' ? 'Kejutan dari Tunas' : 'Tip dari Tunas', detail: tip.text, date });
   }
-  const tunas = { stage, interaction, openTip, saveTip, closeTip, reaction, tipDate: nextTipDate(prefs.seenTips, date) };
+  const tunas = { stage, interaction, openTip, saveTip, closeTip, reaction, hintSeen: tunasHintSeen, tipDate: nextTipDate(prefs.seenTips, date) };
   const openBackup = () => setDialog({ title: 'Cadangan data', backup: true });
   const acknowledgeBadge = id => setNewlyUnlocked(existing => existing.filter(value => value !== id));
   const Page = navigation[tab][2];
@@ -420,7 +427,12 @@ function App() {
       <nav aria-label="Menu utama">
         {navigation.map((_, index) => menuButton(index, () => selectTab(index)))}
       </nav>
-      <div className="sidebar-footer"><Tunas variant="sidebar" {...tunas}/>{accountActions()}</div>
+      <div className="sidebar-footer">
+        <div className="sidebar-streak"><Tunas variant="sidebar" {...tunas}/>
+          <div><strong><Flame size={15} aria-hidden="true"/>{streak} hari</strong><small>Streak aktif</small></div>
+        </div>
+        {accountActions()}
+      </div>
     </aside>
     <nav className="mobile-nav" aria-label="Menu utama">
       {primary.map(index => menuButton(index, () => selectTab(index)))}
@@ -432,7 +444,8 @@ function App() {
         <Tunas variant="header" {...tunas}/>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify }}/>
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep }}
+          accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>
     {more && <Dialog close={() => setMore(false)} config={{
