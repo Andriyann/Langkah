@@ -9,6 +9,7 @@ import {
   Progress, ProgressRing, Select
 } from './ui';
 import { FinanceNavigation, TransactionsPage, WalletPage } from './finance-ui';
+import { BudgetPage } from './budget-ui';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
@@ -261,6 +262,7 @@ export function FinancePage({ state, financial, date, edit, financeWorkspace, re
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
       workspace={financeWorkspace} record={recordTransaction}/>}
+    {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
   </div>;
 }
 

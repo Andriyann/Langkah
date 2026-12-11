@@ -197,3 +197,38 @@ assert.deepEqual(filteredTransactions(savedAllocation.transactions, {
   ...filterDefaults, search: 'CATATAN', wallet: 'wallet-a', type: 'allocation', subcategory: 'dream-savings', tag: 'uji', time: 'custom', from: date, to: date
 }, periodFor(finance.periodRules, date)).map(item => item.id), ['allocation-from-form']);
 console.log('✓ Dompet: urutan, arsip, pindah riwayat, pencocokan, transaksi tertaut, dan filter.');
+
+const { archiveBudgetSubcategory, renameBudgetCategory, saveBudgetPlan, saveBudgetSubcategory } =
+  await import('../src/budget-actions.js');
+const june = '2026-06-01';
+const settings = schedulePeriodRule(initialFinance(), june, 28);
+assert.deepEqual(periodFor(settings.periodRules, '2026-07-02'), { start: '2026-07-01', end: '2026-07-28' });
+assert.deepEqual(periodFor(settings.periodRules, '2026-07-28'), { start: '2026-07-28', end: '2026-08-28' });
+assert.throws(() => schedulePeriodRule(settings, june, 29), /1–28/);
+assert.deepEqual(schedulePeriodRule(settings, june, 1).periodRules, initialFinance().periodRules);
+const futurePlan = saveBudgetPlan(settings, '2026-07-01', 2000, { needs: 5000, wants: 3000, savings: 2000 });
+assert.equal(schedulePeriodRule(futurePlan, june, 28), futurePlan);
+assert.throws(() => schedulePeriodRule(futurePlan, june, 24), /mendatang/);
+const custom = saveBudgetPlan(finance, '2026-12-01', 2500, { needs: 5250, wants: 2250, savings: 2000 });
+const stateWithPlan = summarizeFinance(validateFinance(custom), date);
+assert.equal(stateWithPlan.budget.unassigned, 125);
+assert.equal(stateWithPlan.budget.budgetRemaining, 1250);
+assert.throws(() => saveBudgetPlan(finance, '2026-12-01', 1000, { needs: 8000, wants: 3000, savings: 0 }), /100%/);
+assert.throws(() => saveBudgetPlan(finance, '2026-12-02', 1000, { needs: 5000, wants: 3000, savings: 2000 }), /Batas periode/);
+const renamed = renameBudgetCategory(custom, 'needs', 'Kebutuhan rutin');
+assert.equal(renamed.categories[0].name, 'Kebutuhan rutin');
+const linkDraft = { name: 'Tabungan bulanan', icon: 'target', amount: 500, destination: { type: 'goal', id: MAIN_GOAL_ID } };
+assert.throws(() => saveBudgetSubcategory(renamed, '2026-12-01', 'needs', linkDraft, null, 'bad-needs'), /hanya tersedia/);
+assert.throws(() => saveBudgetSubcategory(renamed, '2026-12-01', 'savings', { ...linkDraft,
+  destination: { type: 'asset', id: 'missing' } }, null, 'bad-target'), /masih aktif/);
+const link = validateFinance(saveBudgetSubcategory(renamed, '2026-12-01', 'savings', linkDraft, null, 'monthly-saving'));
+assert.equal(budgetFor(link, '2027-01-01').subcategories.find(row => row.subcategoryId === 'monthly-saving').amount, 500);
+const unlinked = saveBudgetSubcategory(link, '2026-12-01', 'savings', { ...linkDraft, destination: undefined }, 'monthly-saving');
+assert.equal(budgetFor(unlinked, '2026-12-01').subcategories.find(row => row.subcategoryId === 'monthly-saving').destination, undefined);
+assert.equal(unlinked.transactions, finance.transactions);
+const archive = validateFinance(archiveBudgetSubcategory(link, 'monthly-saving', date));
+assert.equal(budgetFor(archive, '2026-12-01').subcategories.some(row => row.subcategoryId === 'monthly-saving'), true);
+assert.equal(budgetFor(archive, '2027-01-01').subcategories.some(row => row.subcategoryId === 'monthly-saving'), false);
+const noCategory = { ...finance, transactions: [...finance.transactions, tx('no-category', 'expense', 50)] };
+assert.equal(summarizeFinance(noCategory, date).period.uncategorizedExpense, 50);
+console.log('✓ Budget: perubahan hari mulai, pembagian, salinan mandiri, tautan/arsip, dan pengeluaran tanpa kategori.');

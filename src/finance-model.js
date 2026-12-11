@@ -86,6 +86,8 @@ export function shiftPeriod(rules, period, offset) {
 export function schedulePeriodRule(finance, asOf, startDay) {
   if (!Number.isInteger(startDay) || startDay < 1 || startDay > 28) throw new Error('Hari mulai periode harus 1–28.');
   const effectiveFrom = periodFor(finance.periodRules, asOf).end;
+  const selectedRule = finance.periodRules.findLast(rule => rule.effectiveFrom <= effectiveFrom);
+  if (selectedRule.startDay === startDay) return finance;
   if (finance.budgets.some(budget => budget.periodStart >= effectiveFrom)
     || finance.transactions.some(tx => tx.date >= effectiveFrom && tx.subcategoryId)) {
     throw new Error('Tinjau rencana atau transaksi berkategori di periode mendatang sebelum mengubah batas periode.');
@@ -184,14 +186,16 @@ export function summarizeBudget(finance, period, asOf, totals) {
     budgetRemaining = checked(budgetRemaining + totalsForCategory.remaining);
   }
   const daysLeft = Math.max(0, dayCount(asOf < period.start ? period.start : asOf, period.end));
+  const unassigned = checked(budget.total - sumValues(nominal.values()));
   return {
-    budgeted: budget.total, categories, subcategories, spendable, budgetRemaining, daysLeft,
+    budgeted: budget.total, categories, subcategories, spendable, unassigned, daysLeft,
+    budgetRemaining: checked(budgetRemaining + unassigned),
     dailyRemaining: daysLeft ? Math.max(0, Math.floor(spendable / daysLeft)) : null
   };
 }
 
 const emptyTotals = () => ({
-  income: 0, expense: 0, allocated: 0, mainAllocated: 0, wants: 0, entries: 0,
+  income: 0, expense: 0, allocated: 0, mainAllocated: 0, wants: 0, entries: 0, uncategorizedExpense: 0,
   incomeBySource: new Map(), expenseBySource: new Map(), usedByCategory: new Map(), usedBySubcategory: new Map(), days: new Map()
 });
 const sumValues = iterable => {
@@ -246,7 +250,10 @@ export function summarizeFinance(finance, date) {
         if (main) totals.mainAllocated = checked(totals.mainAllocated + amount);
         if (type === 'expense' && category?.role === 'wants') totals.wants = checked(totals.wants + amount);
         if (totals === period) {
-          if (type === 'expense') add(totals.expenseBySource, sub?.name || 'Tanpa kategori', amount);
+          if (type === 'expense') {
+            add(totals.expenseBySource, sub?.name || 'Tanpa kategori', amount);
+            if (!sub) totals.uncategorizedExpense = checked(totals.uncategorizedExpense + amount);
+          }
           if (sub) {
             add(totals.usedBySubcategory, sub.id, amount);
             add(totals.usedByCategory, category.id, amount);

@@ -438,10 +438,10 @@ function App() {
     if (walletId) setPrefs({ lastWalletId: walletId });
     if (message) notify(message, reversible ? () => {
       if (current.current.finance !== next) {
-        notify('Perubahan dompet tidak bisa diurungkan karena data keuangan sudah berubah.');
+        notify('Perubahan tidak bisa diurungkan karena data keuangan sudah berubah.');
         return;
       }
-      if (commitFinance(previous)) notify('Perubahan dompet diurungkan.');
+      if (commitFinance(previous)) notify('Perubahan diurungkan.');
     } : undefined);
     return true;
   }

@@ -93,3 +93,43 @@
 @keyframes finance-fade { from { opacity: 0; } to { opacity: 1; } }
 dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .wallet-negative { display: block; color: var(--warning); background: var(--warning-bg); padding: var(--space-2); border-radius: var(--radius-control); }
+
+.budget-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.budget-period-nav { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.budget-period-nav > div { text-align: center; }
+.budget-period-nav span svg { display: inline; vertical-align: -.15em; }
+.budget-period-nav .icon-button:disabled { opacity: .55; cursor: default; }
+.budget-hero .budget-metrics dt { color: var(--hero-muted); }
+.budget-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-2); }
+.budget-metrics dt { color: var(--muted); font-size: var(--text-xs); }
+.budget-metrics dd { margin: 0; font-weight: 720; overflow-wrap: anywhere; }
+.budget-status {
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill);
+  font-size: var(--text-xs); font-weight: 700; white-space: nowrap;
+}
+.budget-status[data-status=safe] { color: var(--good); background: var(--good-bg); }
+.budget-status[data-status=warning] { color: var(--warning); background: var(--warning-bg); }
+.budget-status[data-status=over] { color: var(--danger); background: var(--danger-bg); }
+.budget-category-heading, .budget-category-details summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); text-align: start;
+  width: 100%; min-height: var(--tap-min); font-weight: 750; border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2); margin-bottom: var(--space-2);
+}
+.budget-category-heading[aria-pressed=true], .budget-category-details[open] summary { background: var(--soft); }
+.budget-category-heading .budget-status, .budget-category-details summary .budget-status { margin-inline-start: auto; }
+.budget-category-details { margin: 0; }
+.budget-category-details summary::after { content: '+'; }
+.budget-category-details[open] summary::after { content: '−'; }
+.budget-category-details > .card-heading { margin-top: var(--space-3); }
+.budget-unassigned, .budget-note {
+  border-radius: var(--radius-control); padding: var(--space-2); background: var(--soft); color: var(--text);
+}
+.budget-unassigned { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.budget-subcategories { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.budget-subcategory { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.budget-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+@media (max-width: 760px) {
+  .budget-split { grid-template-columns: minmax(0, 1fr); }
+  .budget-period-nav { justify-content: space-between; width: 100%; }
+  .budget-period-nav h2 { font-size: var(--text-base); }
+}

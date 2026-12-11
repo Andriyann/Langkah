@@ -24,16 +24,16 @@ const validAmount = value => {
   if (!Number.isSafeInteger(amount)) throw new Error('Nominal melebihi batas rupiah yang didukung.');
   return amount;
 };
-const destinationKey = destination => destination ? `${destination.type}:${destination.id}` : '';
-function decodeDestination(key) {
+export const destinationKey = destination => destination ? `${destination.type}:${destination.id}` : '';
+export function decodeDestination(key) {
   if (!key) return undefined;
   const divider = key.indexOf(':');
   return { type: key.slice(0, divider), id: key.slice(divider + 1) };
 }
-function goalName(goal, profile) {
+export function goalName(goal, profile) {
   return goal.id === MAIN_GOAL_ID ? profile.name : goal.name;
 }
-function destinationName(finance, destination, profile) {
+export function destinationName(finance, destination, profile) {
   if (!destination) return '';
   if (destination.type === 'goal') {
     const goal = finance.goals.find(item => item.id === destination.id);
@@ -43,7 +43,7 @@ function destinationName(finance, destination, profile) {
 }
 const labelFor = (map, id) => map.get(id)?.name || '—';
 
-function useMobile() {
+export function useMobile() {
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 760px)').matches);
   useEffect(() => {
     const query = matchMedia('(max-width: 760px)');
@@ -393,7 +393,7 @@ export function FinanceNavigation({ value, select, record }) {
   return <>
     <div className="finance-nav-row">
       <nav className="finance-nav" aria-label="Menu Keuangan">
-        {['Ringkasan', 'Dompet', 'Transaksi'].map(tab => <button className="button quiet" key={tab}
+        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget'].map(tab => <button className="button quiet" key={tab}
           aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
