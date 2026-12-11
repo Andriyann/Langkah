@@ -200,9 +200,8 @@ export function finances(state, date) {
   return {
     ...summary,
     mainGoalBalance,
-    allocated: currentMonth?.mainAllocated || 0,
+    mainAllocationThisMonth: currentMonth?.mainAllocated || 0,
     average: periods ? summary.mainAllocated / periods : 0,
-    balances: [mainGoalBalance, summary.walletTotal, summary.assetValueTotal],
     streamTotals: streams.map(name => summary.period.incomeBySource.get(name) || 0)
   };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Flame, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
-  addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
+  addDays, consecutive, curve, dateSpan, focusAreas, formatDate,
   initialState, integer, isDone, money, project, streams, tracks, weekStart
 } from './model';
 import {
@@ -10,6 +10,7 @@ import {
 } from './ui';
 import { FinanceNavigation, TransactionsPage, WalletPage } from './finance-ui';
 import { BudgetPage } from './budget-ui';
+import { WealthPage } from './wealth-ui';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
@@ -78,7 +79,7 @@ function QuickStep({ save }) {
   </div>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -100,7 +101,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
   const weekCounts = Array.from({ length: 7 }, (_, index) => counts[addDays(date, -index)] || 0);
   const weeklyTotal = weekCounts.reduce((total, count) => total + count, 0);
   const activeDays = weekCounts.filter(Boolean).length;
-  const balance = financial.balances[0];
+  const balance = financial.mainGoalBalance;
   const projected = project(balance, financial.average, 0, state.profile.target, date);
   const onTrack = !goal.gap || (goal.due && projected && projected.date <= goal.due);
   const countdown = goal.days === null ? 'Atur tanggal lahir'
@@ -144,7 +145,9 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
     <Onboarding {...{ state, edit, recordTransaction }}/>
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading">Impianmu</h2>
     <Card>
-      <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div><EditButton onClick={() => edit('profile')}/></div>
+      <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div>
+        <div className="record-actions"><EditButton onClick={() => edit('profile')}/>
+          <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div></div>
       <div className="goal-progress-heading"><p className="goal-number"><AnimatedNumber value={balance} opening={opening} introOnly/> <small>/ {money(state.profile.target)}</small></p>
         <ProgressRing value={balance} max={state.profile.target} opening={opening}/>
       </div>
@@ -158,15 +161,18 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
   </div>;
 }
 
-export function DreamsPage({ state, date, financial, goal, edit, update }) {
-  const balance = financial.balances[0];
+export function DreamsPage({ state, date, financial, goal, edit, update, showWealth }) {
+  const balance = financial.mainGoalBalance;
   const milestones = [
     [25_000_000, 'Fondasi & Dana Darurat'], [50_000_000, 'Momentum Awal'], [100_000_000, 'Setengah Jalan'],
     [state.profile.target, 'Target Utama Usia 24'], [state.profile.next, 'Ekspansi & Kebebasan Modal']
   ];
   return <div className="page-stack">
     <Heading title="Impian"/>
-    <Card className="feature-card"><div className="card-heading"><h2>{state.profile.name}</h2><EditButton onClick={() => edit('profile')}/></div>
+    <Card className="feature-card"><div className="card-heading"><h2>{state.profile.name}</h2>
+      <div className="record-actions"><EditButton onClick={() => edit('profile')}/>
+        <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button></div>
+    </div>
       <p className="goal-number"><AnimatedNumber value={balance}/> <small>/ {money(state.profile.target)}</small></p>
       <Progress value={balance} max={state.profile.target} label="Progres impian utama"/>
       <div className="goal-details">
@@ -253,26 +259,26 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
   </div>;
 }
 
-export function FinancePage({ state, financial, date, edit, financeWorkspace, recordTransaction }) {
-  const [tab, setTab] = useState('Ringkasan');
+export function FinancePage({ state, financial, date, goal, financeWorkspace, recordTransaction,
+  recordAllocation, goPage, financeTab: tab, setFinanceTab: setTab }) {
   return <div className="page-stack finance-workspace">
     <Heading title="Keuangan"/>
     <FinanceNavigation value={tab} select={setTab} record={recordTransaction}/>
-    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, edit }} viewTransactions={() => setTab('Transaksi')}/>}
+    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial }} viewTransactions={() => setTab('Transaksi')} viewWealth={() => setTab('Tujuan & Aset')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
       workspace={financeWorkspace} record={recordTransaction}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
+    {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage }} mainPlan={goal} workspace={financeWorkspace}/>}
   </div>;
 }
 
-function FinanceOverview({ state, financial, edit, viewTransactions }) {
-  const { balances, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
+function FinanceOverview({ state, financial, viewTransactions, viewWealth }) {
+  const { mainGoalBalance, walletTotal, assetValueTotal, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
   const archive = state.finance.legacyArchive;
-  const bucketTotal = balances.reduce((total, amount) => total + Math.max(0, amount), 0);
   return <>
     <Card className="feature-card"><div className="card-heading">
-      <div><h2>Saldo impian</h2><strong className="metric-value"><AnimatedNumber value={balances[0]}/></strong></div>
+      <div><h2>Saldo impian</h2><strong className="metric-value"><AnimatedNumber value={mainGoalBalance}/></strong></div>
       <button className="button quiet" onClick={viewTransactions}>Lihat transaksi<ChevronRight size={16}/></button>
     </div><div className="goal-details"><div><small>Rasio tabungan · target ≥ 50%</small>
       <strong>{rate === null ? '—' : <AnimatedNumber value={rate} format={percentage}/>}</strong></div>
@@ -289,11 +295,13 @@ function FinanceOverview({ state, financial, edit, viewTransactions }) {
           <Progress value={streamTotals[index]} max={income} label={stream}/>
         </div>)}
       </Card>
-      <Card><div className="card-heading"><h2>Pos dana</h2><EditButton label="Saldo awal" onClick={() => edit('opening')}/></div>
-        {buckets.map((bucket, index) => <div className="bar-row" key={bucket}>
-          <div><span>{index === 0 && <LockKeyhole size={14}/>} {bucket}</span><strong>{money(balances[index])}</strong></div>
-          <Progress value={balances[index]} max={bucketTotal} label={bucket}/>
-        </div>)}
+      <Card><div className="card-heading"><h2>Saldo dan aset</h2>
+        <button className="button quiet" onClick={viewWealth}>Tujuan &amp; Aset<ChevronRight size={16}/></button></div>
+        <dl className="finance-facts">
+          <div><dt>Dompet</dt><dd>{money(walletTotal)}</dd></div>
+          <div><dt>Tujuan utama</dt><dd>{money(mainGoalBalance)}</dd></div>
+          <div><dt>Aset</dt><dd>{money(assetValueTotal)}</dd></div>
+        </dl>
       </Card>
     </div>
     <Card className={creep > 10 ? 'caution-card' : ''}><div className="icon-heading"><TriangleAlert size={19}/><h2>Pantau pengeluaran konsumtif</h2></div>
@@ -315,9 +323,9 @@ function Slider({ label, value, min = 0, max, step = 1, format, onChange }) {
   </label>;
 }
 
-export function SimulationPage({ state, date, financial, goal, setSection }) {
+export function SimulationPage({ state, date, financial, goal, setSection, showWealth }) {
   const { simulation, profile } = state;
-  const start = financial.balances[0];
+  const start = financial.mainGoalBalance;
   const contribution = simulation.regular + simulation.extra;
   const first = project(start, contribution, simulation.annual, profile.target, date);
   const next = project(start, contribution, simulation.annual, profile.next, date);
@@ -331,6 +339,9 @@ export function SimulationPage({ state, date, financial, goal, setSection }) {
   const monthly = goal.monthly ?? contribution;
   return <div className="page-stack">
     <Heading title="Simulasi"/>
+    <Card><div className="card-heading"><div><h2>Saldo awal simulasi</h2><p>{money(start)} · Tujuan utama</p></div>
+      <button className="button quiet" onClick={showWealth}>Lihat tujuan<ChevronRight size={16}/></button>
+    </div></Card>
       <Card className="feature-card estimates"><h2>Estimasi pencapaian</h2>
         {[[profile.target, first], [profile.next, next]].map(([target, projection], index) => {
           const age = projection && dateSpan(profile.birth, projection.date);
@@ -400,7 +411,7 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit, bad
   const review = state.reviews.find(item => item.date === currentWeek);
   const monthDone = Object.entries(counts).reduce((total, [day, count]) =>
     total + (day <= date && day.startsWith(date.slice(0, 7)) ? count : 0), 0);
-  const gap = goal.monthGoal === null ? null : financial.allocated - goal.monthGoal;
+  const gap = goal.monthGoal === null ? null : financial.mainAllocationThisMonth - goal.monthGoal;
   const archive = [...state.lessons].filter(lesson => (!month || lesson.date.startsWith(month)) &&
     `${lesson.name} ${lesson.detail}`.toLowerCase().includes(search.trim().toLowerCase())
   ).sort((a, b) => b.date.localeCompare(a.date));
@@ -422,7 +433,7 @@ export function ReflectionPage({ state, date, counts, financial, goal, edit, bad
     </Card>
     <div><h2 className="line-heading">Audit bulan ini</h2><div className="three-col">
       <Metric label="Langkah selesai" value={integer.format(monthDone)}/>
-      <Metric label="Masuk ke Brankas Impian" value={money(financial.allocated)}/>
+      <Metric label="Masuk ke tujuan utama" value={money(financial.mainAllocationThisMonth)}/>
       <Metric label="Selisih vs target bulanan" value={gap === null ? '—' : `${gap < 0 ? '−' : '+'}${money(Math.abs(gap))}`} good={gap !== null && gap >= 0}/>
     </div></div>
     <Badges {...{ badges, newlyUnlocked, acknowledgeBadge }}/>

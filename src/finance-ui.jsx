@@ -205,15 +205,15 @@ export function WalletPage({ finance, financial, date, workspace }) {
   </>;
 }
 
-function TransactionFields({ finance, profile, date, lastWalletId, original }) {
+function TransactionFields({ finance, profile, date, lastWalletId, original, draft }) {
   const wallets = orderedWallets(finance.wallets.filter(row => active(row) || row.id === original?.walletId || row.id === original?.toWalletId));
   const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId)
     || wallets.find(active);
-  const [type, setType] = useState(original?.type || 'expense');
+  const [type, setType] = useState(original?.type || draft?.type || 'expense');
   const [walletId, setWallet] = useState(original?.walletId || preferred?.id || '');
   const [entryDate, setDate] = useState(original?.date || date);
   const [subcategoryId, setSubcategory] = useState(original?.subcategoryId || '');
-  const [destination, setDestination] = useState(destinationKey(original?.destination));
+  const [destination, setDestination] = useState(destinationKey(original?.destination || draft?.destination));
   const isCategorized = ['income', 'expense', 'allocation'].includes(type);
   const categories = new Map(finance.categories.map(item => [item.id, item.role]));
   const subcategories = finance.subcategories.filter(item => {
@@ -264,7 +264,7 @@ function TransactionFields({ finance, profile, date, lastWalletId, original }) {
   </>;
 }
 
-export function openTransactionEditor(workspace, state, date, lastWalletId, original) {
+export function openTransactionEditor(workspace, state, date, lastWalletId, original, draft) {
   const { finance, profile } = state;
   if (!original && !finance.wallets.some(active)) {
     openWalletEditor(workspace);
@@ -273,7 +273,7 @@ export function openTransactionEditor(workspace, state, date, lastWalletId, orig
   }
   workspace.form({
     title: original ? 'Ubah transaksi' : 'Catat transaksi',
-    content: <TransactionFields {...{ finance, profile, date, lastWalletId, original }}/>,
+    content: <TransactionFields {...{ finance, profile, date, lastWalletId, original, draft }}/>,
     save: form => workspace.change(current => {
       const amount = numberFrom(form.amount);
       if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal harus lebih dari nol.');
@@ -393,7 +393,7 @@ export function FinanceNavigation({ value, select, record }) {
   return <>
     <div className="finance-nav-row">
       <nav className="finance-nav" aria-label="Menu Keuangan">
-        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget'].map(tab => <button className="button quiet" key={tab}
+        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset'].map(tab => <button className="button quiet" key={tab}
           aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>

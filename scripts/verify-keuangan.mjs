@@ -4,7 +4,6 @@ import {
   MAIN_GOAL_ID, budgetFor, categorizeTransaction, distributeBudget, initialFinance, materializeBudget,
   periodFor, savingsRate, schedulePeriodRule, shiftPeriod, summarizeFinance, validateFinance
 } from '../src/finance-model.js';
-import { legacyOpening, writeLegacyOpening } from '../src/finance-bridge.js';
 import { deleteWallet, filteredTransactions, moveWalletHistory, moveWalletOrder, needsReconciliation, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact } from '../src/finance-actions.js';
 
 const date = '2026-12-11';
@@ -91,7 +90,7 @@ wants.transactions.push(tx('wants-before', 'expense', 600, { date: '2026-11-10',
 assert.equal(summarizeFinance(wants, date).creep, 25);
 console.log('✓ Periode lintas tahun, transisi tanggal mulai, salinan budget, tujuan historis, dan pembanding Keinginan.');
 
-const { finance: initial, ...base } = initialState();
+const { finance: _finance, ...base } = initialState();
 const v2 = {
   ...base, version: 2, dark: true, opening: [42_000_000, 4_500_000, 6_000_000], legacyBalances: [], legacyGoals: [],
   steps: [{ id: 'step', name: 'Langkah lama', cue: '', date: '', repeat: 'once', category: 'Diri',
@@ -109,10 +108,12 @@ assert.equal(migrated.version, 3);
 for (const key of ['profile', 'dark', 'steps', 'supporting', 'reviews', 'lessons', 'phases', 'principles', 'focus', 'simulation']) {
   assert.deepEqual(migrated[key], v2[key]);
 }
-assert.deepEqual(finances(migrated, date).balances, [49_000_000, 5_500_000, 6_000_000]);
+const migratedSummary = finances(migrated, date);
+assert.deepEqual([migratedSummary.mainGoalBalance, migratedSummary.walletTotal, migratedSummary.assetValueTotal],
+  [49_000_000, 5_500_000, 6_000_000]);
 assert.equal(finances(migrated, date).income, 13_000_000);
 assert.equal(finances(migrated, date).expense, 5_000_000);
-assert.equal(finances(migrated, date).allocated, 7_000_000);
+assert.equal(migratedSummary.mainAllocationThisMonth, 7_000_000);
 assert.equal(finances(migrated, addDays(date, 31)).average, 3_500_000);
 assert.equal(readBackup(migrated), migrated);
 assert.deepEqual(readBackup({ ...v2, opening: [0, 0, 0], transactions: [] }).finance.wallets, []);
@@ -149,8 +150,9 @@ for (const breakData of invalid) {
   breakData(state);
   assert.throws(() => readBackup(state), /tidak valid|batas rupiah/);
 }
-const withOpening = writeLegacyOpening(initial, [100, 200, 300]);
-assert.deepEqual(legacyOpening(withOpening), [100, 200, 300]);
+const withOpening = readBackup({ ...v2, opening: [100, 200, 300], transactions: [] }).finance;
+const openingSummary = finances({ ...initialState(), finance: withOpening }, date);
+assert.deepEqual([openingSummary.mainGoalBalance, openingSummary.walletTotal, openingSummary.assetValueTotal], [100, 200, 300]);
 const viaForm = saveTransaction(withOpening, {
   type: 'expense', walletId: 'operational', subcategoryId: 'consumption', amount: 50, date, note: 'Snack', tags: ['uji']
 }, null, { id: 'entry', createdAt: timestamp });
@@ -232,3 +234,47 @@ assert.equal(budgetFor(archive, '2027-01-01').subcategories.some(row => row.subc
 const noCategory = { ...finance, transactions: [...finance.transactions, tx('no-category', 'expense', 50)] };
 assert.equal(summarizeFinance(noCategory, date).period.uncategorizedExpense, 50);
 console.log('✓ Budget: perubahan hari mulai, pembagian, salinan mandiri, tautan/arsip, dan pengeluaran tanpa kategori.');
+
+const { addValuation, removeValuation, saveAdditionalGoal, saveAsset, savePrimaryGoal, setWealthArchived } =
+  await import('../src/wealth-actions.js');
+const goalsAndAssets = { ...initialState(), finance: structuredClone(finance) };
+const primary = goalsAndAssets.finance.goals.find(item => item.id === MAIN_GOAL_ID);
+const draft = { name: 'Impian bersama', why: 'Ruang tumbuh', target: 1000, next: 1500, due: '2027-07-24', openingBalance: 200 };
+const primaryChanged = readBackup(savePrimaryGoal(goalsAndAssets, draft, goalsAndAssets.profile, primary));
+assert.equal(primaryChanged.profile.name, draft.name);
+assert.equal(primaryChanged.profile.birth, goalsAndAssets.profile.birth);
+assert.deepEqual(primaryChanged.finance.goals.find(item => item.id === MAIN_GOAL_ID),
+  { id: MAIN_GOAL_ID, openingBalance: 200, archivedOn: '' });
+assert.equal(finances(primaryChanged, date).mainGoalBalance, 450);
+assert.equal(finances(primaryChanged, date).mainAllocationThisMonth, 250);
+assert.throws(() => savePrimaryGoal(primaryChanged, draft, goalsAndAssets.profile, primary), /Profil impian berubah/);
+assert.throws(() => setWealthArchived(primaryChanged.finance, 'goal', MAIN_GOAL_ID, date), /selalu aktif/);
+assert.throws(() => saveAdditionalGoal(primaryChanged.finance, draft, null, MAIN_GOAL_ID), /tujuan utama/);
+
+const extraGoal = saveAdditionalGoal(primaryChanged.finance, { ...draft, name: 'Kelas' }, null, 'course');
+const allocated = saveTransaction(extraGoal, {
+  type: 'allocation', walletId: 'wallet-a', amount: 50, date, note: '', tags: [], destination: { type: 'goal', id: 'course' }
+}, null, { id: 'course-fund', createdAt: timestamp });
+assert.equal(summarizeFinance(allocated, date).goals.get('course'), 250);
+const archivedGoal = validateFinance(setWealthArchived(allocated, 'goal', 'course', date));
+assert.equal(summarizeFinance(archivedGoal, date).goals.get('course'), 250);
+assert.equal(archivedGoal.transactions, allocated.transactions);
+assert.equal(validateFinance(setWealthArchived(archivedGoal, 'goal', 'course', '')).goals.at(-1).archivedOn, '');
+
+const newAsset = saveAsset(allocated, { name: 'Emas', kind: 'gold', openingCapital: 300 }, null, 'gold');
+const fundedAsset = saveTransaction(newAsset, {
+  type: 'allocation', walletId: 'wallet-a', amount: 50, date, note: '', tags: [], destination: { type: 'asset', id: 'gold' }
+}, null, { id: 'gold-fund', createdAt: timestamp });
+assert.equal(summarizeFinance(fundedAsset, date).assets.get('gold').profit, null);
+const marked = validateFinance(addValuation(fundedAsset, 'gold', { date, value: 0 }, date, { id: 'gold-v1', createdAt: timestamp }));
+assert.deepEqual([summarizeFinance(marked, date).assets.get('gold').value, summarizeFinance(marked, date).assets.get('gold').profit], [0, -350]);
+assert.throws(() => addValuation(marked, 'gold', { date: '2026-12-12', value: 500 }, date,
+  { id: 'future', createdAt: timestamp }), /melewati/);
+const laterMark = validateFinance(addValuation(marked, 'gold', { date, value: 500 }, date,
+  { id: 'gold-v2', createdAt: '2026-12-11T12:00:01.000Z' }));
+assert.equal(summarizeFinance(laterMark, date).assets.get('gold').profit, 150);
+const removed = removeValuation(laterMark, 'gold', 'gold-v2');
+assert.equal(summarizeFinance(removed, date).assets.get('gold').value, 0);
+assert.throws(() => addValuation(setWealthArchived(removed, 'asset', 'gold', date), 'gold', { date, value: 10 }, date,
+  { id: 'blocked', createdAt: timestamp }), /Aktifkan aset/);
+console.log('✓ Tujuan & Aset: profil tunggal, alokasi, arsip/pulihkan, penilaian nol, untung/rugi, dan urutan penilaian.');

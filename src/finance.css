@@ -133,3 +133,20 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
   .budget-period-nav { justify-content: space-between; width: 100%; }
   .budget-period-nav h2 { font-size: var(--text-base); }
 }
+
+.wealth-hero .goal-number { margin-top: var(--space-3); }
+.wealth-hero .finance-detail-amount, .wealth-detail .goal-number { overflow-wrap: anywhere; }
+.wealth-hero .tag { color: var(--lime-text); background: var(--lime); }
+.wealth-hero .record-actions { margin-top: var(--space-3); }
+.wealth-hero .button { white-space: normal; text-align: center; }
+.wealth-shortcuts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.wealth-toggle[aria-pressed=true] { color: var(--lime-text); background: var(--lime); border-color: var(--lime); }
+.wealth-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+.wealth-metrics dt { color: var(--muted); font-size: var(--text-xs); }
+.wealth-hero .wealth-metrics dt { color: var(--hero-muted); }
+.wealth-metrics dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.wealth-why { white-space: pre-wrap; }
+.wealth-history { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.wealth-history h3 { display: flex; align-items: center; gap: var(--space-2); }
+.wealth-history .record { flex-wrap: wrap; }
+.wealth-loss { color: var(--danger); }

@@ -1,4 +1,4 @@
-import { buckets, categories, tracks, weekStart } from './model';
+import { categories, tracks, weekStart } from './model';
 import { Field, MoneyField, Select, TextArea, numberFrom } from './ui';
 
 const nameField = (item, label) => <Field label={label} name="name" defaultValue={item.name} maxLength={250} required/>;
@@ -32,12 +32,6 @@ const editors = {
       if (next < target) throw new Error('Target lanjutan harus setidaknya sebesar target utama.');
       return { ...form, target, next };
     }
-  },
-  opening: {
-    title: 'Saldo awal pos dana',
-    fields: item => <>{buckets.map((bucket, index) => <MoneyField key={bucket} label={`${bucket} (Rp)`} name={String(index)} initial={item[index]}/>)}
-      <small>Masukkan saldo sebelum transaksi yang kamu catat di Langkah.</small></>,
-    parse: form => buckets.map((_, index) => numberFrom(form[index]))
   },
   steps: {
     title: 'Langkah',
@@ -95,7 +89,7 @@ const editors = {
 
 export function editorConfig(section, item, date, { update, remove, setSection }) {
   const editor = editors[section];
-  const standalone = section === 'profile' || section === 'opening';
+  const standalone = section === 'profile';
   return {
     title: standalone ? editor.title : `${item.id ? 'Edit' : 'Tambah'} ${editor.title.toLowerCase()}`,
     content: editor.fields(item, date),

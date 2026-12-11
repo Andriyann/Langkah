@@ -8,7 +8,6 @@ import { editorConfig, quickStep } from './editors';
 import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
 import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
-import { legacyOpening, writeLegacyOpening } from './finance-bridge';
 import { openTransactionEditor } from './finance-ui';
 import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
@@ -111,6 +110,7 @@ function App() {
   const [state, setState] = useState(loaded.state);
   const current = useRef(state);
   const [tab, setTab] = useState(0);
+  const [financeTab, setFinanceTab] = useState('Ringkasan');
   const [dialog, setDialog] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [storageBlocked, setStorageBlocked] = useState(false);
@@ -240,7 +240,6 @@ function App() {
     return section === 'transactions' ? current.current.finance.transactions : current.current[section];
   }
   function setSection(section, value) {
-    if (section === 'opening') return commitFinance(writeLegacyOpening(current.current.finance, value));
     if (section === 'transactions') return commitFinance({ ...current.current.finance, transactions: value });
     return commit({ ...current.current, [section]: value });
   }
@@ -290,8 +289,7 @@ function App() {
     });
   }
   function edit(section, item = current.current[section] && !Array.isArray(current.current[section]) ? current.current[section] : {}) {
-    const value = section === 'opening' ? legacyOpening(current.current.finance) : item;
-    const config = editorConfig(section, value, date, {
+    const config = editorConfig(section, item, date, {
       update, remove: (list, id) => remove(list, id, () => setDialog(null)), setSection
     });
     setDialog({ ...config, save: values => {
@@ -386,11 +384,11 @@ function App() {
 
   const financial = useMemo(() => finances(state, date), [state.finance, date]);
   const counts = useMemo(() => activity(state.steps), [state.steps]);
-  const goal = plan(state.profile, financial.balances[0], financial.allocated, date);
+  const goal = plan(state.profile, financial.mainGoalBalance, financial.mainAllocationThisMonth, date);
   const streak = consecutive(counts, date);
   const { badges, bestStreak } = useMemo(() => achievements(state, date, financial.mainGoalBalance, counts, financial.months),
     [date, state.reviews, state.profile.target, state.profile.next, financial.mainGoalBalance, financial.months, counts]);
-  const stage = growth(bestStreak, financial.balances[0], state.profile.target);
+  const stage = growth(bestStreak, financial.mainGoalBalance, state.profile.target);
   const badgeSignature = badges.filter(badge => badge.unlocked).map(badge => badge.id).join(',');
   useEffect(() => {
     const unlocked = badgeSignature ? badgeSignature.split(',') : [];
@@ -451,6 +449,11 @@ function App() {
     confirm: ask,
     notify,
     change: updateFinance,
+    changeState: (apply, message) => {
+      if (!commit(readBackup(apply(current.current)))) return false;
+      notify(message);
+      return true;
+    },
     immediate: (apply, message) => {
       try { updateFinance(apply, message); } catch (error) { notify(error.message); }
     },
@@ -458,6 +461,10 @@ function App() {
   };
   const recordTransaction = entry => openTransactionEditor(financeWorkspace,
     current.current, today(), prefsRef.current.lastWalletId, entry);
+  const recordAllocation = destination => openTransactionEditor(financeWorkspace,
+    current.current, today(), prefsRef.current.lastWalletId, undefined, { type: 'allocation', destination });
+  const goPage = label => selectTab(navigation.findIndex(([name]) => name === label));
+  const showWealth = () => { setFinanceTab('Tujuan & Aset'); goPage('Keuangan'); };
   const Page = navigation[tab][2];
   const primary = [0, 2, 3];
   const secondary = [1, 4, 5, 6, 7];
@@ -497,7 +504,7 @@ function App() {
         <Tunas variant="header" {...tunas}/>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace }}
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab }}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>
