@@ -408,11 +408,14 @@ export function FinanceNavigation({ value, select, record }) {
     if (!active) return;
     const place = () => {
       rail.style.setProperty('--tab-x', active.offsetLeft + 'px');
-      rail.style.setProperty('--tab-width', String(active.offsetWidth));
+      rail.style.setProperty('--tab-width', active.offsetWidth + 'px');
+      rail.style.setProperty('--tab-y', active.offsetTop + 'px');
+      rail.style.setProperty('--tab-height', active.offsetHeight + 'px');
     };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(rail);
+    for (const tab of rail.querySelectorAll('[role="tab"]')) observer.observe(tab);
     const frame = requestAnimationFrame(() => {
       const viewport = rail.getBoundingClientRect(), bounds = active.getBoundingClientRect();
       if (bounds.left >= viewport.left + 4 && bounds.right <= viewport.right - 4) return;
@@ -425,9 +428,19 @@ export function FinanceNavigation({ value, select, record }) {
   }, [value]);
   return <>
     <div className="finance-nav-row">
-      <nav className="finance-nav" aria-label="Menu Keuangan" role="tablist" ref={menu}>
+      <nav className="finance-nav" aria-label="Menu Keuangan" role="tablist" ref={menu} onKeyDown={event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const tabs = [...menu.current.querySelectorAll('[role="tab"]')];
+        const current = tabs.indexOf(document.activeElement);
+        if (current < 0) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[next].focus();
+        tabs[next].click();
+      }}>
         {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
-          role="tab" aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ArrowLeftRight', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
+          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ArrowLeftRight', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
     </div>

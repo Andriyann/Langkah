@@ -625,7 +625,7 @@ button:hover .app-icon { transform: translateY(-1px) rotate(-3deg); }
 button:active .app-icon { transform: scale(.9); }
 .finance-nav [aria-selected="true"] .app-icon { animation: icon-pop 220ms ease-out; }
 .sidebar svg { width: 20px; height: 20px; stroke-width: 1.75; }
-.sidebar [aria-current] svg { color: var(--icon-saving); animation: icon-pop 220ms ease-out; }
+.sidebar [aria-current] svg { color: inherit; animation: icon-pop 220ms ease-out; }
 @keyframes icon-pop { 50% { transform: scale(1.15); } }
 .quiet-motion .app-icon, .quiet-motion .sidebar svg { animation: none; transition: none; transform: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -637,3 +637,5 @@ button:active .app-icon { transform: scale(.9); }
 .quiet-motion .empty-sprout { animation: none; }
 @media (prefers-reduced-motion: reduce) { .empty-sprout { animation: none; } }
 .feature-card .icon-badge { --icon-color: #d9f27e; }
+
+button[aria-pressed=true] svg { color: inherit; }
