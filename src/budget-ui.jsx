@@ -1,3 +1,4 @@
+import { IconBadge } from './icons';
 import { BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Coffee, Gift, Heart, Home, Leaf, Plus, Settings2,
@@ -213,7 +214,7 @@ export function BudgetPage({ state, financial, date, workspace }) {
       </div>
     </Card>
     <Card className="feature-card budget-hero">
-      <div className="card-heading"><div><h2>Sisa anggaran</h2><strong className="metric-value"><AnimatedNumber value={summary.budgetRemaining}/></strong></div>
+      <div className="card-heading"><div><h2 className="themed-heading"><IconBadge name="LayoutGrid" tone="saving" size={16}/>Sisa anggaran</h2><strong className="metric-value"><AnimatedNumber value={summary.budgetRemaining}/></strong></div>
         <button className="button primary" onClick={() => openPlan(workspace, finance, period)}><Settings2 size={17}/>Atur budget</button></div>
       <BudgetMetrics value={{ budgeted: summary.budgeted, remaining: summary.budgetRemaining,
         spent: summary.budgeted - summary.budgetRemaining }} title="periode"/>

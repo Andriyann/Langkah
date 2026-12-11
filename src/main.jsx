@@ -2,7 +2,7 @@ import { InstallApp, PwaUpdate } from './pwa';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Flame, Footprints,
-  Ellipsis, House, LogOut, NotebookPen, Settings, ShieldCheck, Upload, Wallet } from 'lucide-react';
+  Ellipsis, House, LogOut, NotebookPen, Settings, ShieldCheck, Upload, CircleDollarSign } from 'lucide-react';
 import { activity, consecutive, finances, formatDate, initialState, isDone, plan, readBackup, sampleData, today, uid } from './model';
 import { DreamsPage, FinancePage, LifePage, ReflectionPage, SimulationPage, StepsPage, TodayPage } from './pages';
 import { editorConfig, quickStep } from './editors';
@@ -21,7 +21,7 @@ const storageKey = `langkah.v1.${account || 'preview'}`;
 const preferenceKey = uiKey(account);
 const navigation = [
   ['Hari ini', House, TodayPage], ['Impian', Flag, DreamsPage], ['Langkah', Footprints, StepsPage],
-  ['Keuangan', Wallet, FinancePage], ['Simulasi', ChartNoAxesCombined, SimulationPage],
+  ['Keuangan', CircleDollarSign, FinancePage], ['Simulasi', ChartNoAxesCombined, SimulationPage],
   ['Peta Hidup', Compass, LifePage], ['Refleksi', NotebookPen, ReflectionPage], ['Pengaturan', Settings, SettingsPage]
 ];
 

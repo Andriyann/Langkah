@@ -646,3 +646,7 @@ body { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-left: 
 .pwa-update, .pwa-banner { position: fixed; z-index: 100; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(82px + env(safe-area-inset-bottom)); margin: auto; max-width: 460px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 6px 30px #0002; }
 .pwa-update { bottom: calc(160px + env(safe-area-inset-bottom)); }
 @media (display-mode: standalone) { main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); } }
+
+.themed-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.themed-heading .icon-badge { width: 34px; height: 34px; border-radius: 10px; }
+h1.themed-heading .icon-badge { width: 44px; height: 44px; border-radius: 13px; }

@@ -1,3 +1,4 @@
+import { IconBadge } from './icons';
 import { EmptyArt } from './empty-art';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Plus, Sprout, Trash2, Undo2 } from 'lucide-react';
@@ -6,8 +7,8 @@ import { addDays, addMonths, formatDate, integer, money } from './model';
 export function Card({ children, className = '' }) {
   return <section className={`card ${className}`}>{children}</section>;
 }
-export function Heading({ title, action, children }) {
-  return <div className="section-heading"><h1>{title}</h1>
+export function Heading({ title, action, children, icon }) {
+  return <div className="section-heading"><h1 className={icon ? 'themed-heading' : undefined}>{icon && <IconBadge name={icon} tone="wallet" size={24}/>} {title}</h1>
     {action && <button className="button primary" onClick={action}><Plus size={17}/>{children}</button>}
   </div>;
 }

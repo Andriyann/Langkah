@@ -1,4 +1,4 @@
-import { Icon, IconBadge, transactionIcon } from './icons';
+import { Icon, IconBadge, transactionIcon, transactionTone } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
 import { formatDate, integer, isDate, money, uid } from './model';
@@ -197,7 +197,7 @@ export function WalletPage({ finance, financial, date, workspace }) {
           return entries.length > 0 && <Card key={kind}><h2>{walletLabels[kind]}</h2>{rows(entries)}</Card>;
         })}
         {!available.length && <Card><Empty>Belum ada dompet aktif.</Empty></Card>}
-        {archived.length > 0 && <Card><h2>Dompet arsip</h2>{rows(archived)}</Card>}
+        {archived.length > 0 && <Card><h2 className="themed-heading"><IconBadge name="Archive" tone="neutral" size={16}/>Dompet arsip</h2>{rows(archived)}</Card>}
       </div>
       {!mobile && detail && <Card className="finance-detail-panel"><WalletDetail wallet={detail}
         group={groupFor(detail)} {...{ financial, date, actions }}/></Card>}
@@ -385,7 +385,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
             const amount = transactionImpact(item, filters.wallet);
             const destination = item.toWalletId ? ` → ${labelFor(indexes.wallets, item.toWalletId)}` : '';
             return <li key={item.id}><button className="finance-row" aria-pressed={!mobile && item.id === entry?.id} onClick={() => choose(item)}>
-              <span className="wallet-icon" data-color="forest"><Icon name={transactionIcon[item.type]}/></span>
+              <IconBadge name={transactionIcon[item.type]} tone={transactionTone[item.type]}/>
               <span><strong>{item.note || transactionLabels[item.type]}</strong>
                 <small>{labelFor(indexes.wallets, item.walletId)}{destination}{item.subcategoryId && ` · ${labelFor(indexes.subcategories, item.subcategoryId)}`}</small></span>
               <strong className="finance-row-amount" data-positive={amount > 0}>{amount > 0 ? '+' : amount < 0 ? '−' : ''}{money(item.amount)}</strong>
@@ -440,7 +440,7 @@ export function FinanceNavigation({ value, select, record }) {
         tabs[next].click();
       }}>
         {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
-          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ArrowLeftRight', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
+          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
     </div>

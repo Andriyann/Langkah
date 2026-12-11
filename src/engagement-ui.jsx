@@ -1,3 +1,4 @@
+import { IconBadge } from './icons';
 import { InstallApp } from './pwa';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Award, BookmarkPlus, Download, Flame, Leaf, Pause, Play, Target, Trophy, X } from 'lucide-react';
@@ -78,7 +79,7 @@ const badgeIcons = { streak: Flame, milestone: Target, saving: Trophy, steps: Le
 export function Badges({ badges, newlyUnlocked, acknowledgeBadge }) {
   const unlocked = badges.filter(badge => badge.unlocked).length;
   return <Card className="badges-card">
-    <div className="card-heading"><h2>Pencapaian</h2><span className="tag">{unlocked} dari {badges.length}</span></div>
+    <div className="card-heading"><h2 className="themed-heading"><IconBadge name="Medal" tone="goal" size={16}/>Pencapaian</h2><span className="tag">{unlocked} dari {badges.length}</span></div>
     <ul className="badges-grid">{badges.map(badge => {
       const Icon = badgeIcons[badge.kind];
       return <li key={badge.id} className="badge-item" data-unlocked={badge.unlocked}
@@ -152,9 +153,9 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
     ['sound', 'Suara', 'Bunyi singkat saat sesi fokus yang kamu mulai selesai.']
   ];
   return <div className="page-stack">
-    <Heading title="Pengaturan"/>
+    <Heading title="Pengaturan" icon="Settings"/>
     <InstallApp prefs={prefs} setPrefs={setPrefs}/>
-    <Card><h2>Tampilan dan interaksi</h2>
+    <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tampilan dan interaksi</h2>
       <label className="setting-row"><span><strong>Mode tampilan</strong><small>Gunakan tampilan gelap</small></span>
         <input type="checkbox" checked={state.dark} onChange={event => setSection('dark', event.target.checked)}/></label>
       {settingRows.map(([key, label, detail]) => <label className="setting-row" key={key}>
@@ -162,7 +163,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
         <input type="checkbox" checked={prefs[key]} onChange={event => setPrefs({ [key]: event.target.checked })}/>
       </label>)}
     </Card>
-    <Card><h2>Profil</h2><form onSubmit={event => {
+    <Card><h2 className="themed-heading"><IconBadge name="Contact" tone="income" size={16}/>Profil</h2><form onSubmit={event => {
       event.preventDefault();
       const birth = new FormData(event.currentTarget).get('birth');
       if (setSection('profile', { ...state.profile, birth })) notify('Tanggal lahir disimpan.');
@@ -170,9 +171,9 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
       <Field key={state.profile.birth} label="Tanggal lahir" name="birth" type="date" defaultValue={state.profile.birth} max={date}/>
       <button className="button quiet settings-save" type="submit">Simpan tanggal lahir</button>
     </form></Card>
-    <Card><h2>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
+    <Card><h2 className="themed-heading"><IconBadge name="DatabaseBackup" tone="asset" size={16}/>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
       <button className="button quiet settings-save" onClick={openBackup}><Download size={16}/>Cadangan data</button></Card>
-    {accountControls && <Card><h2>Akun</h2><div className="settings-account">{accountControls}</div></Card>}
+    {accountControls && <Card><h2 className="themed-heading"><IconBadge name="KeyRound" tone="wallet" size={16}/>Akun</h2><div className="settings-account">{accountControls}</div></Card>}
   </div>;
 }
 

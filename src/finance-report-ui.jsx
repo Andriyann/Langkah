@@ -83,7 +83,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
   const archive = finance.legacyArchive;
   return <>
     <Card className="feature-card report-overview">
-      <div className="card-heading"><div><h2><IconBadge name="Wallet" tone="wallet"/>Total saldo dompet</h2><strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
+      <div className="card-heading"><div><h2><IconBadge name="WalletCards" tone="wallet"/>Total saldo dompet</h2><strong className="metric-value"><AnimatedNumber value={financial.walletTotal}/></strong>
         <small>{periodLabel(financial.currentPeriod)}</small></div>
         <div><h3>Budget harian yang tersisa</h3><strong className="report-large">{financial.budget.budgeted > 0 ? <><AnimatedNumber value={financial.budget.dailyRemaining ?? 0}/> / hari</> : '—'}</strong>
           <small>{financial.budget.budgeted > 0 ? `${financial.budget.daysLeft} hari tersisa, termasuk hari ini` : 'Atur budget untuk menghitung sisa harian.'}</small></div>
@@ -101,7 +101,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
       <Metric label={<><IconBadge name="Gauge" tone="info"/>Rasio menabung</>} value={percent(financial.rate)} good={financial.rate >= 50}/>
     </div>
     <div className="two-col">
-      <Card><div className="card-heading"><h2>Progres budget</h2>
+      <Card><div className="card-heading"><h2 className="themed-heading"><IconBadge name="ChartColumnIncreasing" tone="saving" size={16}/>Progres budget</h2>
         <button className="button quiet" onClick={viewBudget}>{financial.budget.budgeted > 0 ? 'Lihat budget' : 'Atur budget'}<ChevronRight size={16}/></button></div>
         {finance.categories.filter(item => item.role !== 'income').map(category => {
           const amount = financial.budget.categories.get(category.id);
@@ -114,7 +114,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
         {financial.period.uncategorizedExpense > 0 &&
           <small>{money(financial.period.uncategorizedExpense)} pengeluaran belum memiliki subkategori budget.</small>}
       </Card>
-      <Card><div className="card-heading"><h2><Target size={17} aria-hidden="true"/>Tujuan utama</h2>
+      <Card><div className="card-heading"><h2><IconBadge name="MapPinHouse" tone="goal" size={16}/>Tujuan utama</h2>
         <button className="button quiet" onClick={viewWealth}>Lihat tujuan<ChevronRight size={16}/></button></div>
         <div className="record-actions"><strong>{profile.name}</strong><GoalCompletion id={MAIN_GOAL_ID} achieved={goal.gap === 0} flash={goalFlash}/></div>
         <p className="goal-number">{money(financial.mainGoalBalance)} <small>/ {money(profile.target)}</small></p>
@@ -133,7 +133,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
         : `${financial.creep > 10 ? 'Waspada: ' : ''}Pengeluaran berubah ${percent(financial.creep)} dibanding rentang yang sama di periode lalu.`}</p>
       <small>{money(financial.currentConsumption)} periode ini · {money(financial.lastConsumption)} periode pembanding</small>
     </Card>
-    {archive?.balances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
+    {archive?.balances.length > 0 && <Card><h2 className="themed-heading"><IconBadge name="FileArchive" tone="neutral" size={16}/>Arsip saldo versi sebelumnya</h2>
       {archive.balances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
     </Card>}
   </>;
@@ -204,7 +204,7 @@ function Trend({ items }) {
   const current = items.find(item => item.start === selected) || items.at(-1);
   const max = Math.max(1, ...items.flatMap(item => [item.income, item.expense, item.saved]));
   const labels = [['income', 'Pemasukan'], ['expense', 'Pengeluaran'], ['saved', 'Yang ditabung']];
-  return <Card><h2>Tren 6 periode</h2>
+  return <Card><h2 className="themed-heading"><IconBadge name="ChartLine" tone="info" size={16}/>Tren 6 periode</h2>
     <div className="report-trend-scroll"><div className="report-trend" aria-label="Pilih periode untuk membaca nominal">
       {items.map(item => <button key={item.start} className="report-trend-day" aria-pressed={current?.start === item.start}
         aria-label={periodLabel(item)} onClick={() => setSelected(item.start)} onFocus={() => setSelected(item.start)}>
@@ -230,7 +230,7 @@ function HealthCard({ health }) {
     ['Kepatuhan budget', health.budgetScore, 30, !health.budgeted ? 'Belum ada kategori dengan anggaran.'
       : `30 × ${health.within}/${health.budgeted}, dari kategori beranggaran yang masih dalam batas.`]
   ];
-  return <Card className="report-health"><div className="card-heading"><h2>Skor kesehatan finansial</h2>
+  return <Card className="report-health"><div className="card-heading"><h2 className="themed-heading"><IconBadge name="HeartPulse" tone="income" size={16}/>Skor kesehatan finansial</h2>
     <strong>{health.score === null ? 'Belum cukup data' : `${health.score} / 100`}</strong></div>
     <dl className="records">{items.map(([name, value, max, text]) => <div className="record" key={name}>
       <div><dt>{name}</dt><dd><small>{text}</small></dd></div><strong>{value === null ? '—' : value} / {max}</strong>
@@ -266,7 +266,7 @@ export function ReportPage({ state, financial, date, downloadCsv, exportBackup }
       <small>{current && `Periode berjalan hingga ${formatDate(date, shortDate)}. `}{report.previousPeriod && `Pembanding: ${periodLabel(report.previousPeriod)}.`}</small>
     </Card>
     <ReportMetrics report={report}/>
-    <Card><div className="card-heading"><h2>Arus kas bersih</h2><strong>{signedMoney(report.net)}</strong></div>
+    <Card><div className="card-heading"><h2 className="themed-heading"><IconBadge name="Waves" tone="asset" size={16}/>Arus kas bersih</h2><strong>{signedMoney(report.net)}</strong></div>
       {report.previousNet !== null && <p className="muted">Periode pembanding {signedMoney(report.previousNet)}.</p>}
     </Card>
     <div className="two-col">
@@ -274,7 +274,7 @@ export function ReportPage({ state, financial, date, downloadCsv, exportBackup }
       <Breakdown key={`out-${period.start}`} title="Ke mana uangmu" amounts={report.expenseSources}/>
     </div>
     <div className="two-col">
-      <Card><h2>Kebiasaan harian</h2><dl className="wealth-metrics">
+      <Card><h2 className="themed-heading"><IconBadge name="Repeat2" tone="goal" size={16}/>Kebiasaan harian</h2><dl className="wealth-metrics">
         <div><dt>Rata-rata pengeluaran per hari</dt><dd>{report.averageExpense === null ? '—' : money(report.averageExpense)}</dd></div>
         <div><dt>Hari dengan pengeluaran</dt><dd>{report.spendingDays} dari {report.elapsedDays}</dd></div>
         <div><dt>Hari paling boros</dt><dd>{report.highest ? `${formatDate(report.highest.date, compactDate)} · ${money(report.highest.amount)}` : '—'}</dd></div>

@@ -1,3 +1,4 @@
+import { IconBadge } from './icons';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Gem, History, Landmark, Plus, Target, TrendingUp } from 'lucide-react';
 import { formatDate, integer, money, uid } from './model';
@@ -11,7 +12,7 @@ const assetLabels = {
   'term-savings': 'Tabungan berjangka', gold: 'Emas', securities: 'Saham, reksa dana, atau kripto',
   emergency: 'Dana darurat', 'business-capital': 'Modal usaha', property: 'Properti atau kendaraan', other: 'Lainnya'
 };
-const assetIcons = { gold: Gem, securities: TrendingUp, property: Landmark };
+const assetIcons = { 'term-savings': 'Vault', gold: 'Coins', securities: 'TrendingUp', emergency: 'ShieldCheck', 'business-capital': 'Briefcase', property: 'Building2', other: 'Gem' };
 const shortDate = { day: 'numeric', month: 'short', year: 'numeric' };
 const orderByDate = (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 const metadata = () => ({ id: uid(), createdAt: new Date().toISOString() });
@@ -231,10 +232,10 @@ export function WealthPage({ state, date, financial, mainPlan, workspace, record
   }
   function rows(items) {
     return <ul className="finance-rows">{items.map(item => {
-      const Icon = type === 'goal' ? Target : assetIcons[item.kind] || Landmark;
+      const iconName = type === 'goal' ? (item.id === MAIN_GOAL_ID ? 'Flag' : 'ClipboardPenLine') : assetIcons[item.kind];
       const balance = type === 'goal' ? financial.goals.get(item.id) : financial.assets.get(item.id).value;
       return <li key={item.id}><button className="finance-row" aria-pressed={!mobile && focus?.id === item.id} onClick={() => choose(item)}>
-        <span className="wallet-icon" data-color="lime"><Icon size={18} aria-hidden="true"/></span>
+        <IconBadge name={iconName} tone={type === 'goal' ? 'goal' : 'asset'}/>
         <span><strong>{nameOf(item)}</strong><small>{type === 'asset' ? assetLabels[item.kind] : item.id === MAIN_GOAL_ID ? 'Impian utama' : 'Tujuan tambahan'}</small></span>
         <strong className="finance-row-amount">{money(balance)}</strong><ArrowRight size={16} aria-hidden="true"/>
       </button></li>;
@@ -266,7 +267,7 @@ export function WealthPage({ state, date, financial, mainPlan, workspace, record
       <div className="page-stack">
         <Card><h2>{type === 'goal' ? 'Daftar tujuan' : 'Daftar aset'}</h2>
           {active.length ? rows(active) : <Empty variant="goal">Belum ada aset aktif.</Empty>}</Card>
-        {!!archived.length && <Card><h2>Arsip</h2>{rows(archived)}</Card>}
+        {!!archived.length && <Card><h2 className="themed-heading"><IconBadge name="FolderArchive" tone="neutral" size={16}/>Arsip</h2>{rows(archived)}</Card>}
       </div>
       {!mobile && focus && <Card className="finance-detail-panel">{detail(focus)}</Card>}
     </div>
