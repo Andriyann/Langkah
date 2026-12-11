@@ -123,7 +123,7 @@ function motionDuration(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
 }
 
-export function Dialog({ config, close }) {
+export function Dialog({ config, close, feedback }) {
   const ref = useRef(null);
   const timer = useRef();
   const closing = useRef(false);
@@ -165,6 +165,7 @@ export function Dialog({ config, close }) {
       <h2 id={heading}>{config.title}</h2>
       <div className="form-fields">{config.content}</div>
       {error && <p className="error" role="alert">{error}</p>}
+      {feedback}
       <div className="form-actions">
         {config.remove && <DeleteButton label="Hapus catatan" onClick={config.remove}/>}
         <button data-initial-focus={config.confirm ? '' : undefined} className="button quiet" type="button" onClick={() => dismiss()}>{config.confirm ? 'Batal' : 'Tutup'}</button>
@@ -174,11 +175,11 @@ export function Dialog({ config, close }) {
   </dialog>;
 }
 
-export function Toast({ message, undo, onDismiss }) {
+export function Toast({ message, undo, backup, onDismiss }) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const [closing, setClosing] = useState(false);
-  const remaining = useRef(undo ? 10_000 : 5000);
+  const remaining = useRef(undo || backup ? 10_000 : 5000);
   const action = useRef(onDismiss);
   action.current = onDismiss;
   useEffect(() => {
@@ -199,6 +200,7 @@ export function Toast({ message, undo, onDismiss }) {
     onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}
     onFocus={() => setFocus(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false); }}>
     <p role="status">{message}</p>
+    {backup && !closing && <button className="button primary" onClick={backup}>Unduh cadangan</button>}
     {undo && !closing && <button className="button primary" onClick={() => { undo(); setClosing(true); }}><Undo2 size={16}/>Urungkan</button>}
   </div>;
 }

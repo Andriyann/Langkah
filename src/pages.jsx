@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
@@ -8,10 +8,11 @@ import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
   Progress, ProgressRing, Select
 } from './ui';
+import { legacyTransactionRows } from './finance-bridge';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
-const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alokasi ke Impian' };
+const txTypes = { income: 'Pemasukan', expense: 'Pengeluaran', allocation: 'Alokasi', transfer: 'Transfer', adjustment: 'Penyesuaian saldo' };
 const percentage = value => `${integer.format(Math.round(value))}%`;
 const shortDate = { day: 'numeric', month: 'short' };
 
@@ -42,7 +43,7 @@ function Onboarding({ state, edit }) {
   const items = [
     { label: 'Isi impian', complete: hasProfile, action: () => edit('profile') },
     { label: 'Tambah langkah pertama', complete: state.steps.length > 0 },
-    { label: 'Catat transaksi', complete: state.transactions.length > 0, action: () => edit('transactions') }
+    { label: 'Catat transaksi', complete: state.finance.transactions.length > 0, action: () => edit('transactions') }
   ];
   const completed = items.filter(item => item.complete).length;
   if (completed === items.length) return null;
@@ -189,8 +190,8 @@ export function DreamsPage({ state, date, financial, goal, edit, update }) {
         <EditButton onClick={() => edit('supporting', item)}/>
       </li>)}</ul> : <Empty action={() => edit('supporting')} label="Tambah impian pendukung">Simpan target karier, pendidikan, atau bisnis di sini.</Empty>}
     </Card></div>
-    {state.legacyGoals.length > 0 && <Card><h2>Arsip impian versi sebelumnya</h2>
-      {state.legacyGoals.map(item => <div className="record" key={item.id}><span>{item.name}</span><strong>{item.type === 'count' ? integer.format(item.target) : money(item.target)}</strong></div>)}
+    {state.finance.legacyArchive?.goals.length > 0 && <Card><h2>Arsip impian versi sebelumnya</h2>
+      {state.finance.legacyArchive.goals.map(item => <div className="record" key={item.id}><span>{item.name}</span><strong>{item.type === 'count' ? integer.format(item.target) : money(item.target)}</strong></div>)}
     </Card>}
   </div>;
 }
@@ -254,6 +255,10 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
 
 export function FinancePage({ state, financial, edit }) {
   const { balances, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
+  const [shown, setShown] = useState(50);
+  const rows = useMemo(() => legacyTransactionRows(state.finance).sort((a, b) =>
+    b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)), [state.finance]);
+  const archive = state.finance.legacyArchive;
   const bucketTotal = balances.reduce((total, amount) => total + Math.max(0, amount), 0);
   return <div className="page-stack">
     <Heading title="Keuangan"/>
@@ -265,8 +270,8 @@ export function FinancePage({ state, financial, edit }) {
       {rate !== null && rate >= 50 && <span className="status good">Target tercapai</span>}
     </div></Card>
     <div className="two-col finance-metrics">
-      <Metric label="Pemasukan bulan ini" value={money(income)}/>
-      <Metric label="Pengeluaran bulan ini" value={money(expense)}/>
+      <Metric label="Pemasukan periode ini" value={money(income)}/>
+      <Metric label="Pengeluaran periode ini" value={money(expense)}/>
     </div>
     <div className="two-col">
       <Card><h2>Sumber pemasukan</h2>
@@ -286,16 +291,17 @@ export function FinancePage({ state, financial, edit }) {
       <p>{creep === null ? 'Belum ada pengeluaran konsumtif bulan lalu untuk dibandingkan.'
         : creep > 10 ? `Pengeluaran konsumtif naik ${percentage(creep)} dibanding bulan lalu.`
         : `Perubahan pengeluaran konsumtif ${percentage(creep)} dibanding bulan lalu.`}</p>
-      <small>Bulan ini {money(currentConsumption)} · Bulan lalu {money(lastConsumption)}</small>
+      <small>Periode ini {money(currentConsumption)} · Periode lalu {money(lastConsumption)}</small>
     </Card>
     <Card><h2>Riwayat transaksi</h2>
-      {state.transactions.length ? <ul className="records">{[...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).map(tx => <li className="record" key={tx.id}>
+      {rows.length ? <ul className="records">{rows.slice(0, shown).map(tx => <li className="record" key={tx.id}>
         <div><strong>{tx.category}</strong><small>{formatDate(tx.date, shortDate)} · {txTypes[tx.type]}{tx.note && ` · ${tx.note}`}</small></div>
-        <div className="record-actions"><strong>{tx.type === 'expense' ? '−' : '+'}{money(tx.amount)}</strong><EditButton onClick={() => edit('transactions', tx)}/></div>
+        <div className="record-actions"><strong>{['expense', 'allocation'].includes(tx.type) || tx.direction === 'decrease' ? '−' : tx.type === 'transfer' ? '' : '+'}{money(tx.amount)}</strong>{tx.editable && <EditButton onClick={() => edit('transactions', tx)}/>}</div>
       </li>)}</ul> : <Empty action={() => edit('transactions')} label="Catat transaksi pertama">Belum ada transaksi.</Empty>}
+      {rows.length > shown && <button className="button quiet" onClick={() => setShown(value => value + 50)}>Lihat transaksi berikutnya</button>}
     </Card>
-    {state.legacyBalances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
-      {state.legacyBalances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
+    {archive?.balances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
+      {archive.balances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
     </Card>}
   </div>;
 }

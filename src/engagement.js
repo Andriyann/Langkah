@@ -1,4 +1,4 @@
-import { activity, addDays, dayCount, isDate } from './model.js';
+import { activity, addDays, dayCount, finances, isDate } from './model.js';
 import { surprises, tips } from './tips.js';
 
 export const uiKey = account => `langkah.ui.${account || 'preview'}`;
@@ -65,20 +65,13 @@ export function growth(bestStreak, balance, target) {
   return bestStreak >= 3 || share >= .1 ? 1 : 0;
 }
 
-export function achievements(state, date, balance, counts = activity(state.steps)) {
+export function achievements(state, date, balance, counts = activity(state.steps), months = finances(state, date).months) {
   const completed = Object.entries(counts).filter(([day]) => day <= date);
   const bestStreak = bestRun(completed.map(([day]) => day), 1);
   const total = completed.reduce((sum, [, count]) => sum + count, 0);
   const reviews = bestRun(state.reviews.filter(entry => entry.date <= date).map(entry => entry.date), 7);
-  const months = new Map();
-  for (const transaction of state.transactions) {
-    const month = transaction.date.slice(0, 7);
-    if (month >= date.slice(0, 7) || transaction.type === 'allocation') continue;
-    const bucket = months.get(month) || { income: 0, expense: 0 };
-    bucket[transaction.type] += transaction.amount;
-    months.set(month, bucket);
-  }
-  const saving = [...months.values()].some(({ income, expense }) => income > 0 && (income - expense) / income >= .5);
+  const saving = [...months].some(([month, { income, allocated }]) =>
+    month < date.slice(0, 7) && income > 0 && allocated / income >= .5);
   const milestoneValues = [25_000_000, 50_000_000, 100_000_000, state.profile.target, state.profile.next];
   const milestones = milestoneValues.map((amount, index) => ({ id: `milestone-${index}`, amount, unlocked: balance >= amount }));
   const badges = [

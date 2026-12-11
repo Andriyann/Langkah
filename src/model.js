@@ -1,4 +1,7 @@
-export const DAY_MS = 86_400_000;
+import { addDays, addMonths, dayCount, isDate, today, weekStart } from './dates.js';
+import { initialFinance, sampleFinance, validateFinance, summarizeFinance, MAIN_GOAL_ID } from './finance-model.js';
+
+export { DAY_MS, addDays, addMonths, dateSpan, dayCount, formatDate, isDate, today, weekStart } from './dates.js';
 export const rupiah = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0
 });
@@ -12,43 +15,14 @@ export const buckets = ['Brankas Impian', 'Operasional Hidup', 'Modal Kerja & Pe
 export const focusAreas = ['Karier', 'Usaha', 'Pendidikan', 'Kesehatan/Keluarga'];
 export const uid = () => crypto.randomUUID();
 
-export function today() {
-  const date = new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-export const dayCount = (start, end) => Math.round((Date.parse(end) - Date.parse(start)) / DAY_MS);
-export function addDays(date, days) {
-  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
-}
-export function addMonths(date, months) {
-  const [year, month, day] = date.split('-').map(Number);
-  const next = new Date(Date.UTC(year, month - 1 + months, 1));
-  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
-  next.setUTCDate(Math.min(last, day));
-  return next.toISOString().slice(0, 10);
-}
-export const formatDate = (date, options = { day: 'numeric', month: 'long', year: 'numeric' }) =>
-  date ? new Intl.DateTimeFormat('id-ID', { ...options, timeZone: 'UTC' }).format(new Date(date)) : '—';
-export function weekStart(date) {
-  return addDays(date, -((new Date(date).getUTCDay() + 6) % 7));
-}
-export function dateSpan(start, end) {
-  if (!start || !end || start > end) return null;
-  const a = new Date(start), b = new Date(end);
-  let months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
-  if (addMonths(start, months) > end) months--;
-  return { years: Math.floor(months / 12), months: months % 12, days: dayCount(addMonths(start, months), end) };
-}
-
-export function initialState() {
+function initialCore() {
   return {
-    version: 2, dark: false,
+    dark: false,
     profile: {
       birth: '', due: '', name: 'Rp200 juta pertama di usia 24',
       why: 'Membangun ruang untuk pilihan hidupku.', target: 200_000_000, next: 300_000_000
     },
-    opening: [0, 0, 0],
-    steps: [], transactions: [], supporting: [], reviews: [], lessons: [],
+    steps: [], supporting: [], reviews: [], lessons: [],
     phases: [
       { id: 'phase-1', start: 22, end: 24, name: 'Akumulasi Agresif', detail: 'Bangun dana darurat dan percepat tabungan.' },
       { id: 'phase-2', start: 25, end: 27, name: 'Ekspansi Sistem', detail: 'Tumbuhkan sumber pemasukan dan kapasitas kerja.' },
@@ -60,14 +34,21 @@ export function initialState() {
       'Tinjau keputusan besar sebelum mengeluarkan uang.'
     ].map((name, index) => ({ id: `principle-${index}`, name })),
     focus: [35, 25, 20, 20],
-    simulation: { regular: 5_000_000, extra: 0, annual: 0, purchase: 0 },
-    legacyBalances: [], legacyGoals: []
+    simulation: { regular: 5_000_000, extra: 0, annual: 0, purchase: 0 }
   };
+}
+
+function initialV2() {
+  return { ...initialCore(), version: 2, opening: [0, 0, 0], transactions: [], legacyBalances: [], legacyGoals: [] };
+}
+
+export function initialState() {
+  return { ...initialCore(), version: 3, finance: initialFinance() };
 }
 
 export function sampleData(date = today()) {
   const state = initialState();
-  state.opening = [42_000_000, 4_500_000, 6_000_000];
+  state.finance = sampleFinance(date);
   state.steps = [
     ['Catat satu pengeluaran', 0, 0, 2, [0, 1, 2, 4, 8, 11, 17, 22]],
     ['Kirim satu penawaran proyek', 1, 0, 15, [1, 3, 7, 13]],
@@ -76,20 +57,9 @@ export function sampleData(date = today()) {
     id: uid(), name, cue: '', category: categories[category], track: tracks[track],
     minutes, repeat: 'daily', date: '', done: days.map(day => addDays(date, -day))
   }));
-  state.transactions = [
-    ['income', 10_000_000, streams[0]],
-    ['income', 3_000_000, streams[1]],
-    ['expense', 4_200_000, expenseCategories[0]],
-    ['expense', 800_000, expenseCategories[1]],
-    ['allocation', 7_000_000, buckets[0]]
-  ].map(([type, amount, category]) => ({ id: uid(), type, amount, category, date, note: 'Contoh' }));
   return state;
 }
 
-export function isDate(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    && Number.isFinite(Date.parse(value)) && addDays(value, 0) === value;
-}
 const text = value => typeof value === 'string';
 const whole = value => Number.isSafeInteger(value);
 const positive = value => whole(value) && value > 0;
@@ -108,11 +78,11 @@ const oldStepsValid = value => rows(value, item =>
   text(item.name) && text(item.cue) && ['daily', 'once'].includes(item.repeat)
   && Array.isArray(item.done) && item.done.every(isDate));
 
-export function readBackup(data) {
+function migrateV1(data) {
   if (data?.version === 1 && typeof data.dark === 'boolean' && goalsValid(data.goals)
     && balancesValid(data.balances) && oldStepsValid(data.steps)
     && rows(data.notes, x => isDate(x.date) && [x.win, x.learn, x.next].every(text))) {
-    const state = initialState();
+    const state = initialV2();
     const main = data.goals.find(goal => goal.type !== 'count');
     if (main) {
       Object.assign(state.profile, { name: main.name, why: main.why, due: main.due,
@@ -130,27 +100,77 @@ export function readBackup(data) {
     }));
     return state;
   }
+  throw new Error('Cadangan versi 1 tidak valid.');
+}
+
+function validateCore(data) {
   const profile = data?.profile, simulator = data?.simulation;
-  if (data?.version !== 2 || typeof data.dark !== 'boolean' || !profile || !simulator
+  if (typeof data?.dark !== 'boolean' || !profile || !simulator
     || ![profile.name, profile.why].every(text) || ![profile.birth, profile.due].every(optionalDate)
     || !positive(profile.target) || !positive(profile.next) || profile.next < profile.target
-    || !vector(data.opening, 3, unsigned) || !vector(data.focus, 4, value => unsigned(value) && value <= 100)
+    || !vector(data.focus, 4, value => unsigned(value) && value <= 100)
     || !oldStepsValid(data.steps) || !data.steps.every(step => optionalDate(step.date) && categories.includes(step.category)
       && tracks.includes(step.track) && positive(step.minutes))
-    || !rows(data.transactions, x => ['income', 'expense', 'allocation'].includes(x.type)
-      && positive(x.amount) && isDate(x.date) && text(x.note)
-      && (x.type === 'income' ? streams : x.type === 'expense' ? expenseCategories : buckets.slice(0, 1)).includes(x.category))
     || !rows(data.supporting, x => text(x.name) && typeof x.done === 'boolean')
     || !rows(data.reviews, x => isDate(x.date) && weekStart(x.date) === x.date && [x.win, x.learn, x.next].every(text))
     || new Set(data.reviews.map(x => x.date)).size !== data.reviews.length
     || !rows(data.lessons, x => isDate(x.date) && text(x.name) && text(x.detail))
     || !rows(data.phases, x => text(x.name) && text(x.detail) && positive(x.start) && positive(x.end) && x.start <= x.end && x.end <= 120)
-    || !rows(data.principles, x => text(x.name)) || !balancesValid(data.legacyBalances) || !goalsValid(data.legacyGoals)
+    || !rows(data.principles, x => text(x.name))
     || !unsigned(simulator.purchase) || !whole(simulator.regular) || simulator.regular < 1_000_000 || simulator.regular > 25_000_000
     || !unsigned(simulator.extra) || simulator.extra > 20_000_000 || !unsigned(simulator.annual) || simulator.annual > 12) {
     throw new Error('Invalid backup');
   }
-  return data;
+}
+
+function migrateV2(data) {
+  if (!vector(data.opening, 3, unsigned) || !balancesValid(data.legacyBalances) || !goalsValid(data.legacyGoals)
+    || !rows(data.transactions, item => positive(item.amount) && isDate(item.date) && text(item.note)
+      && (item.type === 'income' ? streams : item.type === 'expense' ? expenseCategories
+        : item.type === 'allocation' ? [buckets[0]] : []).includes(item.category))) {
+    throw new Error('Cadangan versi 2 tidak valid.');
+  }
+  const { opening, transactions, legacyGoals, legacyBalances, ...preserved } = data;
+  const finance = initialFinance();
+  finance.goals[0].openingBalance = opening[0];
+  if (opening[1] || transactions.length) {
+    finance.wallets.push({
+      id: 'operational', name: 'Operasional', kind: 'other', color: 'forest',
+      openingBalance: opening[1], sortOrder: 0, lastReconciledOn: '', archivedOn: ''
+    });
+  }
+  if (opening[2]) {
+    finance.assets.push({
+      id: 'working-capital', name: buckets[2], kind: 'business-capital',
+      openingCapital: opening[2], archivedOn: '', valuations: []
+    });
+  }
+  finance.transactions = transactions.map(({ id, type, amount, date, note, category }, index) => {
+    const entry = {
+      id, type, amount, date, note, walletId: 'operational', tags: [],
+      createdAt: new Date(Date.parse(date) + index).toISOString()
+    };
+    if (type === 'allocation') return { ...entry, destination: { type: 'goal', id: MAIN_GOAL_ID } };
+    return { ...entry, subcategoryId: finance.subcategories.find(row => row.name === category).id };
+  });
+  if (legacyGoals.length || legacyBalances.length) finance.legacyArchive = { goals: legacyGoals, balances: legacyBalances };
+  return { ...preserved, version: 3, finance };
+}
+
+export function readBackup(data) {
+  if (![1, 2, 3].includes(data?.version)) throw new Error('Versi cadangan tidak didukung.');
+  const input = data.version === 1 ? migrateV1(data) : data;
+  validateCore(input);
+  const state = input.version === 2 ? migrateV2(input) : input;
+  if (['opening', 'transactions', 'legacyGoals', 'legacyBalances'].some(key => Object.hasOwn(state, key))) {
+    throw new Error('Cadangan versi 3 berisi data keuangan lama.');
+  }
+  validateFinance(state.finance);
+  const archive = state.finance.legacyArchive;
+  if (archive && (!balancesValid(archive.balances) || !goalsValid(archive.goals))) {
+    throw new Error('Arsip keuangan tidak valid.');
+  }
+  return state;
 }
 
 export const sum = records => records.reduce((total, item) => total + item.amount, 0);
@@ -170,26 +190,20 @@ export function consecutive(counts, date) {
   return total;
 }
 export function finances(state, date) {
+  const summary = summarizeFinance(state.finance, date);
   const month = date.slice(0, 7);
-  const previous = addMonths(date, -1).slice(0, 7);
-  const published = state.transactions.filter(tx => tx.date <= date);
-  const inMonth = published.filter(tx => tx.date.startsWith(month));
-  const total = (items, type) => sum(items.filter(tx => tx.type === type));
-  const income = total(inMonth, 'income'), expense = total(inMonth, 'expense'), allocated = total(inMonth, 'allocation');
-  const consumption = published.filter(tx => tx.type === 'expense' && tx.category === 'Konsumtif');
-  const currentConsumption = sum(consumption.filter(tx => tx.date.startsWith(month)));
-  const lastConsumption = sum(consumption.filter(tx => tx.date.startsWith(previous)));
-  const creep = lastConsumption ? (currentConsumption / lastConsumption - 1) * 100 : null;
-  const allAllocated = total(published, 'allocation');
-  const first = published.filter(tx => tx.type === 'allocation').map(tx => tx.date).sort()[0];
-  const span = first ? dateSpan(first.slice(0, 7) + '-01', month + '-01') : null;
+  const currentMonth = summary.months.get(month);
+  const mainGoalBalance = summary.goals.get(MAIN_GOAL_ID);
+  const first = summary.firstMainAllocation;
+  const periods = first ? 1 + (Number(month.slice(0, 4)) - Number(first.slice(0, 4))) * 12
+    + Number(month.slice(5)) - Number(first.slice(5, 7)) : 0;
   return {
-    income, expense, allocated, rate: income ? (income - expense) / income * 100 : null,
-    creep, currentConsumption, lastConsumption,
-    streamTotals: streams.map(stream => sum(inMonth.filter(tx => tx.type === 'income' && tx.category === stream))),
-    balances: [state.opening[0] + allAllocated, state.opening[1] + total(published, 'income')
-      - total(published, 'expense') - allAllocated, state.opening[2]],
-    average: span ? allAllocated / (span.years * 12 + span.months + 1) : 0
+    ...summary,
+    mainGoalBalance,
+    allocated: currentMonth?.mainAllocated || 0,
+    average: periods ? summary.mainAllocated / periods : 0,
+    balances: [mainGoalBalance, summary.walletTotal, summary.assetValueTotal],
+    streamTotals: streams.map(name => summary.period.incomeBySource.get(name) || 0)
   };
 }
 export function plan(profile, balance, allocated, date) {

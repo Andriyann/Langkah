@@ -8,6 +8,7 @@ import { editorConfig, quickStep } from './editors';
 import { Dialog, Toast } from './ui';
 import { Opening, useOpening } from './opening';
 import { achievements, chooseTip, growth, nextTipDate, readUi, uiKey, writeUi } from './engagement';
+import { legacyOpening, writeLegacyOpening, writeLegacyTransaction } from './finance-bridge';
 import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
 
@@ -27,22 +28,24 @@ function load() {
     const legacy = saved === null && isOwner ? localStorage.getItem('langkah.v1') : null;
     const raw = saved ?? legacy;
     if (raw === null) return { state: initialState() };
-    const state = readBackup(JSON.parse(raw));
-    return { state, migrate: legacy !== null };
+    const parsed = JSON.parse(raw);
+    const state = readBackup(parsed);
+    return { state, migrate: legacy !== null || parsed.version !== state.version, legacySource: legacy !== null };
   } catch {
     return { state: initialState(), warning: 'Data lama tidak dapat dibaca. Pulihkan cadangan jika tersedia.' };
   }
 }
 
+function downloadBackup(state) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `langkah-${today()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function Backup({ state, replaceState, close, notify, ask }) {
-  function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `langkah-${today()}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   async function importFile(event) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -78,7 +81,7 @@ function Backup({ state, replaceState, close, notify, ask }) {
   }
   return <>
     <p>Unduh cadangan JSON sebelum memindahkan, mengganti, atau mengosongkan data di browser ini.</p>
-    <button className="button quiet" type="button" onClick={download}><Download size={16}/>Unduh JSON</button>
+    <button className="button quiet" type="button" onClick={() => downloadBackup(state)}><Download size={16}/>Unduh JSON</button>
     <label className="field"><span><Upload size={16}/>Pulihkan dari JSON</span><input type="file" accept=".json,application/json" onChange={importFile}/></label>
     <div className="record-actions"><button className="button quiet" type="button" onClick={() => replace(true)}>Muat data contoh</button>
       <button className="button quiet" type="button" onClick={() => replace(false)}>Reset ke Data Kosong</button></div>
@@ -109,6 +112,7 @@ function App() {
   const [tab, setTab] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
+  const [storageBlocked, setStorageBlocked] = useState(false);
   const [more, setMore] = useState(false);
   const [notices, setNotices] = useState(() => loaded.warning ? [{ id: uid(), message: loaded.warning }] : []);
   const [date, setDate] = useState(today);
@@ -159,8 +163,8 @@ function App() {
     if (loaded.migrate) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(loaded.state));
-        localStorage.removeItem('langkah.v1');
-      } catch { notify('Migrasi data belum tersimpan. Unduh cadangan jika ruang browser penuh.'); }
+        if (loaded.legacySource) localStorage.removeItem('langkah.v1');
+      } catch { notify('Migrasi data belum tersimpan. Unduh cadangan jika ruang browser penuh.', undefined, () => downloadBackup(loaded.state)); }
     }
     const refresh = event => {
       if (event?.persisted && account) location.reload();
@@ -195,8 +199,8 @@ function App() {
     heading?.focus({ preventScroll: true });
   }, [tab]);
 
-  function notify(message, undo) {
-    setNotices(previous => [...previous.filter(item => item.undo), { id: uid(), message, undo }]);
+  function notify(message, undo, backup) {
+    setNotices(previous => [...previous.filter(item => item.undo), { id: uid(), message, undo, backup }]);
   }
   function selectTab(index) {
     if (index !== tab) {
@@ -208,7 +212,12 @@ function App() {
   }
   function commit(next) {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); }
-    catch { notify('Perubahan belum tersimpan. Penyimpanan browser tidak tersedia atau penuh.'); return false; }
+    catch {
+      setStorageBlocked(true);
+      notify(storageError, undefined, () => downloadBackup(current.current));
+      return false;
+    }
+    setStorageBlocked(false);
     current.current = next;
     setState(next);
     return true;
@@ -218,11 +227,25 @@ function App() {
     setNotices([]);
     return true;
   }
+  function commitFinance(finance) {
+    try {
+      return commit(readBackup({ ...current.current, finance }));
+    } catch (error) {
+      notify(error.message);
+      return false;
+    }
+  }
+  function sectionItems(section) {
+    return section === 'transactions' ? current.current.finance.transactions : current.current[section];
+  }
   function setSection(section, value) {
+    if (section === 'opening') return commitFinance(writeLegacyOpening(current.current.finance, value));
+    if (section === 'transactions') return commitFinance({ ...current.current.finance, transactions: value });
     return commit({ ...current.current, [section]: value });
   }
   function update(section, item) {
-    const list = current.current[section];
+    if (section === 'transactions') return commitFinance(writeLegacyTransaction(current.current.finance, item));
+    const list = sectionItems(section);
     if (section === 'reviews' && list.some(old => old.date === item.date && old.id !== item.id)) {
       throw new Error('Review untuk minggu ini sudah ada. Edit review yang tersimpan.');
     }
@@ -246,14 +269,14 @@ function App() {
       message: section === 'steps' ? 'Langkah dan riwayat penyelesaiannya akan dihapus.' : 'Catatan ini akan dihapus dari Langkah.',
       caption: 'Hapus',
       run: () => {
-        const list = current.current[section];
+        const list = sectionItems(section);
         const position = list.findIndex(item => item.id === id);
         if (position < 0) return true;
         const item = list[position];
         if (!setSection(section, list.filter(entry => entry.id !== id))) return false;
         afterRemove?.();
         notify('Catatan dihapus.', () => {
-          const latest = current.current[section];
+          const latest = sectionItems(section);
           if (latest.some(entry => entry.id === id || (section === 'reviews' && entry.date === item.date))) {
             notify('Catatan tidak dipulihkan karena sudah ada entri untuk catatan tersebut.');
             return;
@@ -267,7 +290,7 @@ function App() {
     });
   }
   function edit(section, item = current.current[section] && !Array.isArray(current.current[section]) ? current.current[section] : {}) {
-    const value = section === 'opening' ? current.current.opening : item;
+    const value = section === 'opening' ? legacyOpening(current.current.finance) : item;
     const config = editorConfig(section, value, date, {
       update, remove: (list, id) => remove(list, id, () => setDialog(null)), setSection
     });
@@ -361,12 +384,12 @@ function App() {
     notify('Fokus dua menit selesai.');
   }
 
-  const financial = useMemo(() => finances(state, date), [state.transactions, state.opening, date]);
+  const financial = useMemo(() => finances(state, date), [state.finance, date]);
   const counts = useMemo(() => activity(state.steps), [state.steps]);
   const goal = plan(state.profile, financial.balances[0], financial.allocated, date);
   const streak = consecutive(counts, date);
-  const { badges, bestStreak } = useMemo(() => achievements(state, date, financial.balances[0], counts),
-    [date, state.reviews, state.transactions, state.profile.target, state.profile.next, financial.balances[0], counts]);
+  const { badges, bestStreak } = useMemo(() => achievements(state, date, financial.mainGoalBalance, counts, financial.months),
+    [date, state.reviews, state.profile.target, state.profile.next, financial.mainGoalBalance, financial.months, counts]);
   const stage = growth(bestStreak, financial.balances[0], state.profile.target);
   const badgeSignature = badges.filter(badge => badge.unlocked).map(badge => badge.id).join(',');
   useEffect(() => {
@@ -403,6 +426,9 @@ function App() {
     edit('lessons', { name: tip.category === 'surprise' ? 'Kejutan dari Tunas' : 'Tip dari Tunas', detail: tip.text, date });
   }
   const tunas = { stage, interaction, openTip, saveTip, closeTip, reaction, hintSeen: tunasHintSeen, tipDate: nextTipDate(prefs.seenTips, date) };
+  const storageError = 'Perubahan belum tersimpan. Penyimpanan browser tidak tersedia atau penuh.';
+  const storageFeedback = storageBlocked && <div role="alert"><p>{storageError}</p>
+    <button type="button" className="button quiet" onClick={() => downloadBackup(current.current)}>Unduh cadangan</button></div>;
   const openBackup = () => setDialog({ title: 'Cadangan data', backup: true });
   const acknowledgeBadge = id => setNewlyUnlocked(existing => existing.filter(value => value !== id));
   const Page = navigation[tab][2];
@@ -459,12 +485,12 @@ function App() {
       content: dismiss => <FocusTimer name={focus.step.name} onComplete={() => finishFocus(focus)} close={() => dismiss()}/>
     }} close={() => { focusRun.current = null; setFocus(null); }}/>}
     {dialog && <Dialog config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
-      close={() => setDialog(null)}/>}
+      feedback={confirmation ? null : storageFeedback} close={() => { setStorageBlocked(false); setDialog(null); }}/>}
     {confirmation && <Dialog config={{
       title: confirmation.title, caption: confirmation.caption, content: <p>{confirmation.message}</p>,
       confirm: true, danger: true, save: confirmation.run
-    }} close={() => setConfirmation(null)}/>}
-    <div className="toast-stack">{notices.map(item => <Toast key={item.id} message={item.message} undo={item.undo}
+    }} feedback={storageFeedback} close={() => { setStorageBlocked(false); setConfirmation(null); }}/>}
+    <div className="toast-stack">{notices.map(item => <Toast key={item.id} message={item.message} undo={item.undo} backup={item.backup}
       onDismiss={() => setNotices(previous => previous.filter(notice => notice.id !== item.id))}/>)}</div>
   </div>;
 }

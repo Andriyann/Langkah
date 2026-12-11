@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { addDays, initialState, sampleData, readBackup, finances } from '../src/model.js';
+import {
+  MAIN_GOAL_ID, budgetFor, categorizeTransaction, distributeBudget, initialFinance, materializeBudget,
+  periodFor, savingsRate, schedulePeriodRule, shiftPeriod, summarizeFinance, validateFinance
+} from '../src/finance-model.js';
+import { legacyOpening, legacyTransactionRows, writeLegacyOpening, writeLegacyTransaction } from '../src/finance-bridge.js';
+
+const date = '2026-12-11';
+const timestamp = '2026-12-11T12:00:00.000Z';
+const wallet = (id, openingBalance) => ({ id, name: id, kind: 'bank', color: 'forest',
+  openingBalance, sortOrder: 0, lastReconciledOn: '', archivedOn: '' });
+const tx = (id, type, amount, attributes = {}) => ({ id, type, amount, date, createdAt: timestamp,
+  walletId: 'wallet-a', note: '', tags: [], ...attributes });
+const finance = initialFinance();
+finance.wallets = [wallet('wallet-a', 2_000), wallet('wallet-b', 300)];
+finance.goals[0].openingBalance = 100;
+finance.assets = [{
+  id: 'reserve', name: 'Dana darurat', kind: 'emergency', archivedOn: '', openingCapital: 700,
+  valuations: [{ id: 'valuation-1', date: '2026-12-10', value: 830, createdAt: timestamp }]
+}];
+finance.budgets = [{
+  periodStart: '2026-12-01', total: 2_000, categories: budgetFor(finance, '2026-12-01').categories,
+  subcategories: [
+    { subcategoryId: 'necessities', amount: 800 },
+    { subcategoryId: 'dream-savings', amount: 250, destination: { type: 'goal', id: MAIN_GOAL_ID } },
+    { subcategoryId: 'reserve-savings', amount: 150, destination: { type: 'asset', id: 'reserve' } }
+  ]
+}];
+finance.transactions = [
+  tx('income', 'income', 1_500, { subcategoryId: 'salary' }),
+  tx('expense', 'expense', 800, { subcategoryId: 'necessities' }),
+  tx('transfer', 'transfer', 600, { toWalletId: 'wallet-b' }),
+  tx('adjust-up', 'adjustment', 90, { direction: 'increase' }),
+  tx('adjust-down', 'adjustment', 50, { direction: 'decrease', walletId: 'wallet-b' }),
+  categorizeTransaction(finance, tx('goal', 'expense', 250, { subcategoryId: 'dream-savings' })),
+  categorizeTransaction(finance, tx('asset', 'expense', 125, { date: '2026-12-10', subcategoryId: 'reserve-savings' })),
+  categorizeTransaction(finance, tx('asset-later', 'expense', 75, { subcategoryId: 'reserve-savings' })),
+  tx('future', 'income', 90_000, { date: '2026-12-12' })
+];
+
+validateFinance(finance);
+const summary = summarizeFinance(finance, date);
+assert.equal(summary.wallets.get('wallet-a'), 1740);
+assert.equal(summary.wallets.get('wallet-b'), 850);
+assert.equal(summary.walletTotal, 2590);
+assert.equal(summary.income, 1500);
+assert.equal(summary.expense, 800);
+assert.equal(summary.saved, 450);
+assert.equal(summary.rate, 30);
+assert.equal(summary.period.days.get(date).entries, 7);
+assert.equal(summary.goals.get(MAIN_GOAL_ID), 350);
+assert.deepEqual({
+  capital: summary.assets.get('reserve').capital,
+  value: summary.assets.get('reserve').value,
+  profit: summary.assets.get('reserve').profit
+}, { capital: 900, value: 905, profit: 5 });
+const dayBeforeValuation = summarizeFinance(finance, '2026-12-09');
+assert.equal(dayBeforeValuation.assets.get('reserve').value, 700);
+assert.equal(dayBeforeValuation.assets.get('reserve').profit, null);
+assert.deepEqual(summary.budget.categories.get('needs'), { budgeted: 1000, spent: 800, remaining: 200, status: 'warning', unassigned: 200 });
+assert.equal(summary.budget.subcategories.get('reserve-savings').status, 'over');
+assert.equal(summary.budget.categories.get('savings').remaining, -50);
+assert.equal(summary.budget.spendable, 800);
+assert.equal(summary.budget.dailyRemaining, 38);
+assert.equal(savingsRate(0, 300), null);
+assert.deepEqual([...distributeBudget(101, [{ categoryId: 'a', shareBps: 5000 }, { categoryId: 'b', shareBps: 5000 }])], [['a', 51], ['b', 50]]);
+assert.equal([...distributeBudget(Number.MAX_SAFE_INTEGER, finance.budgets[0].categories).values()].reduce((sum, amount) => sum + amount, 0), Number.MAX_SAFE_INTEGER);
+console.log('✓ Saldo, transfer, pencocokan, alokasi, aset, budget, dan rasio.');
+
+const copied = materializeBudget(finance, '2027-01-01');
+assert.equal(copied.budgets[1].total, 2000);
+copied.budgets[1].subcategories[0].amount = 500;
+assert.equal(finance.budgets[0].subcategories[0].amount, 800);
+const linked = structuredClone(finance);
+linked.budgets[0].subcategories[1].destination = { type: 'asset', id: 'reserve' };
+assert.equal(summarizeFinance(linked, date).goals.get(MAIN_GOAL_ID), 350);
+assert.equal(categorizeTransaction(linked, tx('future-link', 'expense', 10, { subcategoryId: 'dream-savings' })).destination.type, 'asset');
+linked.assets[0].archivedOn = date;
+assert.throws(() => categorizeTransaction(linked, tx('archived-link', 'expense', 10, { subcategoryId: 'dream-savings' })), /diarsipkan/);
+const rules = schedulePeriodRule(initialFinance(), date, 24).periodRules;
+assert.deepEqual(periodFor(rules, date), { start: '2026-12-01', end: '2027-01-01' });
+assert.deepEqual(periodFor(rules, '2027-01-08'), { start: '2027-01-01', end: '2027-01-24' });
+assert.deepEqual(shiftPeriod(rules, periodFor(rules, '2027-01-25'), -1), { start: '2027-01-01', end: '2027-01-24' });
+assert.deepEqual([...distributeBudget(2000, [{ categoryId: 'a', shareBps: 4000 }]).values()], [800]);
+const wants = structuredClone(finance);
+wants.transactions.push(tx('wants-before', 'expense', 600, { date: '2026-11-10', subcategoryId: 'consumption' }),
+  tx('wants-late', 'expense', 4000, { date: '2026-11-15', subcategoryId: 'consumption' }),
+  tx('wants-now', 'expense', 750, { subcategoryId: 'consumption' }));
+assert.equal(summarizeFinance(wants, date).creep, 25);
+console.log('✓ Periode lintas tahun, transisi tanggal mulai, salinan budget, tujuan historis, dan pembanding Keinginan.');
+
+const { finance: initial, ...base } = initialState();
+const v2 = {
+  ...base, version: 2, dark: true, opening: [42_000_000, 4_500_000, 6_000_000], legacyBalances: [], legacyGoals: [],
+  steps: [{ id: 'step', name: 'Langkah lama', cue: '', date: '', repeat: 'once', category: 'Diri',
+    track: 'Ritme & Kesehatan', minutes: 2, done: [date] }],
+  transactions: [
+    { id: 'i', type: 'income', amount: 13_000_000, category: 'Gaji Utama', date, note: 'Gaji' },
+    { id: 'e', type: 'expense', amount: 5_000_000, category: 'Kebutuhan pokok', date, note: 'Belanja' },
+    { id: 'a', type: 'allocation', amount: 7_000_000, category: 'Brankas Impian', date, note: 'Impian' }
+  ]
+};
+const original = structuredClone(v2);
+const migrated = readBackup(v2);
+assert.deepEqual(v2, original);
+assert.equal(migrated.version, 3);
+for (const key of ['profile', 'dark', 'steps', 'supporting', 'reviews', 'lessons', 'phases', 'principles', 'focus', 'simulation']) {
+  assert.deepEqual(migrated[key], v2[key]);
+}
+assert.deepEqual(finances(migrated, date).balances, [49_000_000, 5_500_000, 6_000_000]);
+assert.equal(finances(migrated, date).income, 13_000_000);
+assert.equal(finances(migrated, date).expense, 5_000_000);
+assert.equal(finances(migrated, date).allocated, 7_000_000);
+assert.equal(finances(migrated, addDays(date, 31)).average, 3_500_000);
+assert.equal(readBackup(migrated), migrated);
+assert.deepEqual(readBackup({ ...v2, opening: [0, 0, 0], transactions: [] }).finance.wallets, []);
+const v1 = readBackup({ version: 1, dark: true, steps: [], notes: [], balances: [],
+  goals: [{ id: 'a', name: 'Lama', why: '', type: 'money', target: 200, current: 70, due: '' }] });
+assert.equal(v1.finance.goals[0].openingBalance, 70);
+assert.equal(v1.finance.legacyArchive.goals.length, 1);
+assert.equal(readBackup(JSON.parse(JSON.stringify(sampleData(date)))).finance.wallets.length, 2);
+console.log('✓ Migrasi v1/v2, rekonsiliasi contoh v2, cadangan baru, dan data non-keuangan.');
+
+const invalid = [
+  data => { data.finance.transactions[0].walletId = 'missing'; },
+  data => { data.finance.transactions[0].amount = 1.5; },
+  data => { data.finance.transactions[0].date = '2026-02-29'; },
+  data => { data.finance.transactions[0].catalog = 'unknown'; },
+  data => { data.finance.transactions[0].tags = ['a', 'a']; },
+  data => { data.finance.transactions[2].toWalletId = 'wallet-a'; },
+  data => { data.finance.transactions[2].toWalletId = 'missing'; },
+  data => { data.finance.transactions[3].direction = 'wrong'; },
+  data => { data.finance.transactions[5].destination.id = 'missing'; },
+  data => { data.finance.transactions[5].subcategoryId = 'missing'; },
+  data => { data.finance.transactions[5].destination.type = 'other'; },
+  data => { data.finance.budgets[0].subcategories[0].destination = { type: 'goal', id: MAIN_GOAL_ID }; },
+  data => { data.finance.wallets[1].id = data.finance.wallets[0].id; },
+  data => { data.finance.goals[0].name = 'Duplikat profil'; },
+  data => { data.finance.budgets[0].periodStart = '2026-12-02'; },
+  data => { data.finance.budgets[0].categories[0].shareBps = 9000; },
+  data => { data.finance.periodRules.push({ effectiveFrom: '2026-12-25', startDay: 25 }); },
+  data => { data.finance.wallets[0].openingBalance = Number.MAX_SAFE_INTEGER; },
+  data => { data.finance.assets[0].valuations[0].value = Number.MAX_SAFE_INTEGER; }
+];
+for (const breakData of invalid) {
+  const state = { ...initialState(), finance: structuredClone(finance) };
+  breakData(state);
+  assert.throws(() => readBackup(state), /tidak valid|batas rupiah/);
+}
+const stageTwo = writeLegacyTransaction(writeLegacyOpening(initial, [100, 200, 300]), {
+  category: 'Konsumtif', type: 'expense', amount: 50, date, note: 'Snack'
+});
+assert.deepEqual(legacyOpening(stageTwo), [100, 200, 300]);
+assert.equal(legacyTransactionRows(stageTwo)[0].category, 'Konsumtif');
+assert.equal(readBackup({ ...initialState(), finance: stageTwo }).finance.budgets.length, 1);
+const many = initialFinance();
+many.wallets.push(wallet('wallet-a', 0));
+many.transactions = Array.from({ length: 5000 }, (_, index) => tx(`many-${index}`, 'income', 1));
+assert.equal(summarizeFinance(validateFinance(many), date).walletTotal, 5000);
+console.log(`✓ ${invalid.length} cadangan rusak ditolak, adaptor tahap 2, dan penghitungan 5.000 transaksi.`);
