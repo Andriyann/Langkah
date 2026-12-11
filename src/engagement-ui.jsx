@@ -1,3 +1,4 @@
+import { InstallApp } from './pwa';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Award, BookmarkPlus, Download, Flame, Leaf, Pause, Play, Target, Trophy, X } from 'lucide-react';
 import { formatDate, money } from './model';
@@ -152,6 +153,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
   ];
   return <div className="page-stack">
     <Heading title="Pengaturan"/>
+    <InstallApp prefs={prefs} setPrefs={setPrefs}/>
     <Card><h2>Tampilan dan interaksi</h2>
       <label className="setting-row"><span><strong>Mode tampilan</strong><small>Gunakan tampilan gelap</small></span>
         <input type="checkbox" checked={state.dark} onChange={event => setSection('dark', event.target.checked)}/></label>

@@ -1,3 +1,4 @@
+import { InstallApp, PwaUpdate } from './pwa';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Compass, Download, Flag, Flame, Footprints,
@@ -502,6 +503,16 @@ function App() {
   };
   const recordTransaction = entry => openTransactionEditor(financeWorkspace,
     current.current, today(), prefsRef.current.lastWalletId, entry);
+  useEffect(() => {
+    const url = new URL(location.href);
+    let action = url.searchParams.get('aksi');
+    try { action ||= sessionStorage.getItem('langkah.pending-action'); sessionStorage.removeItem('langkah.pending-action'); } catch {}
+    if (!['tambah-langkah', 'catat-transaksi'].includes(action)) return;
+    if (action === 'tambah-langkah') { setTab(2); edit('steps'); }
+    else { setTab(3); setFinanceTab('Transaksi'); recordTransaction(); }
+    url.searchParams.delete('aksi');
+    history.replaceState(history.state, '', url);
+  }, []);
   const recordAllocation = destination => openTransactionEditor(financeWorkspace,
     current.current, today(), prefsRef.current.lastWalletId, undefined, { type: 'allocation', destination });
   const goPage = label => selectTab(navigation.findIndex(([name]) => name === label));
@@ -568,6 +579,7 @@ function App() {
       confirm: true, danger: true, save: confirmation.run
     }} feedback={storageFeedback} close={() => { setStorageBlocked(false); setConfirmation(null); }}/>}
     <AllocationFlow flow={allocationFlow}/>
+    <PwaUpdate/><InstallApp prefs={prefs} setPrefs={setPrefs} banner/>
     <div className="toast-stack">{notices.map(item => <Toast key={item.id} message={item.message} undo={item.undo} backup={item.backup}
       onDismiss={() => setNotices(previous => previous.filter(notice => notice.id !== item.id))}/>)}</div>
   </div>;

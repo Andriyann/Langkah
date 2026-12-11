@@ -11,6 +11,7 @@ function decode(raw) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return {
     quiet: value.quiet === true,
+    installDismissed: value.installDismissed === true,
     vibration: value.vibration === true,
     sound: value.sound === true,
     lastIntro: isDate(value.lastIntro) ? value.lastIntro : '',

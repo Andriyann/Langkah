@@ -38,3 +38,9 @@ window.onpageshow = () => {
 const visibility = () => document.body.toggleAttribute('data-paused', document.hidden);
 document.addEventListener('visibilitychange', visibility);
 visibility();
+
+// Preserve only recognized PWA shortcuts across Google sign-in.
+try {
+  const action = new URL(location.href).searchParams.get('aksi');
+  if (['tambah-langkah', 'catat-transaksi'].includes(action)) sessionStorage.setItem('langkah.pending-action', action);
+} catch {}

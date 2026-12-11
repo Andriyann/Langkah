@@ -639,3 +639,10 @@ button:active .app-icon { transform: scale(.9); }
 .feature-card .icon-badge { --icon-color: #d9f27e; }
 
 button[aria-pressed=true] svg { color: inherit; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+#root { min-height: 100dvh; overscroll-behavior-y: contain; }
+.mobile-nav { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.pwa-update, .pwa-banner { position: fixed; z-index: 100; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(82px + env(safe-area-inset-bottom)); margin: auto; max-width: 460px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 6px 30px #0002; }
+.pwa-update { bottom: calc(160px + env(safe-area-inset-bottom)); }
+@media (display-mode: standalone) { main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); } }
