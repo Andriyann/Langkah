@@ -150,3 +150,55 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .wealth-history h3 { display: flex; align-items: center; gap: var(--space-2); }
 .wealth-history .record { flex-wrap: wrap; }
 .wealth-loss { color: var(--danger); }
+
+.report-overview small, .report-overview .report-large { display: block; }
+.report-large { font-size: clamp(1.2rem, 3vw, 1.9rem); }
+.report-overview > p { margin-top: var(--space-3); }
+.report-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.report-metrics .metric-card small { overflow-wrap: anywhere; }
+.report-budget-item { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
+.report-budget-item .card-heading + * { margin: 0; }
+.report-activity > .card { align-self: start; }
+.cash-calendar { padding-inline: var(--space-2); }
+.cash-calendar > .card-heading { padding-inline: var(--space-2); }
+.cash-calendar-scroll, .report-trend-scroll { overflow-x: auto; padding: 4px; scrollbar-width: thin; }
+.cash-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 1px; }
+.cash-calendar-day { text-align: center; color: var(--muted); font-size: var(--text-xs); }
+.cash-day {
+  display: grid; align-content: center; justify-items: center; min-height: var(--tap-min);
+  border-radius: var(--radius-control); background: var(--soft); font-size: var(--text-sm);
+}
+.cash-day small { color: var(--good); font-weight: 700; }
+.cash-day[aria-current=date] { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.cash-day[aria-pressed=true] { background: var(--lime); color: var(--lime-text); }
+.cash-day[aria-pressed=true] small { color: var(--lime-text); }
+.cash-day:disabled { opacity: .5; cursor: default; }
+.cash-recent-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.cash-calendar-scroll :focus-visible { outline-offset: -2px; }
+.report-donut { display: grid; grid-template-columns: minmax(115px, 150px) minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+.report-donut svg { width: 100%; }
+.report-donut-track { stroke: var(--soft); }
+.report-donut circle[data-active] { opacity: .68; cursor: pointer; }
+.report-donut circle[data-active=true] { opacity: 1; }
+.report-chart-tooltip, .report-trend-detail { background: var(--soft); padding: var(--space-2); border-radius: var(--radius-control); }
+.report-chart-tooltip span, .report-chart-tooltip strong { display: block; overflow-wrap: anywhere; }
+.report-chart-legend .finance-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.report-chart-legend .finance-row > span { overflow-wrap: anywhere; }
+.report-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: var(--space-1); }
+.report-trend { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(54px, 1fr); gap: var(--space-1); }
+.report-trend-day { display: grid; gap: var(--space-1); padding: var(--space-1); min-height: var(--tap-min); border-radius: var(--radius-control); }
+.report-trend-day[aria-pressed=true] { background: var(--soft); }
+.report-trend-bars { display: flex; align-items: end; justify-content: center; gap: 2px; height: 90px; }
+.report-trend-bars span { width: clamp(8px, 2vw, 18px); border-radius: 3px 3px 0 0; }
+.report-trend-bars [data-series=income], .report-swatch[data-series=income] { background: var(--progress); }
+.report-trend-bars [data-series=expense], .report-swatch[data-series=expense] { background: #b86a3b; }
+.report-trend-bars [data-series=saved], .report-swatch[data-series=saved] { background: #537ab3; }
+.report-health dd { margin: 0; }
+.report-health .record > strong { white-space: nowrap; }
+@media (max-width: 960px) {
+  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .two-col.report-activity { grid-template-columns: minmax(0, 1fr); }
+}
+.budget-period > small { flex-basis: 100%; }

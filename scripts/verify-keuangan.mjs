@@ -278,3 +278,44 @@ assert.equal(summarizeFinance(removed, date).assets.get('gold').value, 0);
 assert.throws(() => addValuation(setWealthArchived(removed, 'asset', 'gold', date), 'gold', { date, value: 10 }, date,
   { id: 'blocked', createdAt: timestamp }), /Aktifkan aset/);
 console.log('✓ Tujuan & Aset: profil tunggal, alokasi, arsip/pulihkan, penilaian nol, untung/rugi, dan urutan penilaian.');
+
+const { financialHealth, reportFor, reportPeriods, transactionsCsv } = await import('../src/finance-report.js');
+const reportFinance = structuredClone(finance);
+reportFinance.transactions.push(
+  tx('last-i', 'income', 1000, { date: '2026-11-08' }),
+  tx('last-e', 'expense', 300, { date: '2026-11-10' }),
+  tx('last-a', 'allocation', 100, { date: '2026-11-10', destination: { type: 'goal', id: MAIN_GOAL_ID } })
+);
+const reporting = summarizeFinance(validateFinance(reportFinance), date);
+const selectedPeriod = periodFor(reportFinance.periodRules, date);
+const report = reportFor(reportFinance, reporting.periods, selectedPeriod, date);
+assert.deepEqual([report.saved, report.income, report.expense, report.rate, report.net], [450, 1500, 800, 30, 700]);
+assert.deepEqual(report.changes.income, { amount: 500, percent: 50 });
+assert.deepEqual(report.previous, { income: 1000, expense: 300, saved: 100 });
+assert.equal(report.oldRate, 10);
+assert.equal(report.trend.length, 6);
+assert.equal(report.trend[0].start, '2026-07-01');
+assert.equal(report.averageExpense, 73);
+assert.deepEqual(report.highest, { date, amount: 800 });
+assert.equal(report.spendingDays, 1);
+assert.equal(report.incomeSources.get('Gaji Utama'), 1500);
+assert.equal(report.expenseSources.get('Kebutuhan pokok'), 800);
+const health = financialHealth(reportFinance, reporting, selectedPeriod, date);
+assert.deepEqual([health.savingsScore, health.emergencyScore, health.budgetScore, health.score], [24, 30, 20, 74]);
+const emptyFinance = initialFinance();
+const emptySummary = summarizeFinance(emptyFinance, date);
+assert.equal(reportFor(emptyFinance, emptySummary.periods, selectedPeriod, date).rate, null);
+assert.equal(financialHealth(emptyFinance, emptySummary, selectedPeriod, date).score, null);
+assert.equal(reportPeriods(emptyFinance.periodRules, periodFor(emptyFinance.periodRules, '0001-01-01')).length, 1);
+const csvState = initialState();
+csvState.finance = structuredClone(reportFinance);
+csvState.finance.transactions.push(tx('formula', 'expense', 45, { note: '=1+1, "catatan"\nbaris', tags: [' +1'] }));
+const csv = transactionsCsv(csvState, selectedPeriod, date);
+assert.ok(csv.startsWith('\uFEFF"Tanggal","Jenis","Nominal (Rp)"'));
+assert.match(csv, /"Pengeluaran",45,/);
+assert.ok(csv.includes('"\'=1+1, ""catatan""\nbaris"'));
+assert.ok(csv.includes('"\' +1"'));
+assert.equal(csv.includes('2026-11-10'), false);
+assert.equal(csv.includes('2026-12-12'), false);
+assert.ok(csv.endsWith('\r\n'));
+console.log('✓ Laporan: pembanding, tren, rata-rata dan hari terboros, skor kesehatan, batas periode, dan CSV aman untuk spreadsheet.');

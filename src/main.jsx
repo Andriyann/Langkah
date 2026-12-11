@@ -36,13 +36,17 @@ function load() {
   }
 }
 
-function downloadBackup(state) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+function downloadFile(content, type, name) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `langkah-${today()}.json`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadBackup(state) {
+  downloadFile(JSON.stringify(state, null, 2), 'application/json', `langkah-${today()}.json`);
 }
 
 function Backup({ state, replaceState, close, notify, ask }) {
@@ -505,6 +509,8 @@ function App() {
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
         <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab }}
+          downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
+          exportBackup={() => downloadBackup(current.current)}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>

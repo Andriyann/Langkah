@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, Flame, Play, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Flame, Play, Plus, Search, Sparkles } from 'lucide-react';
 import {
   addDays, consecutive, curve, dateSpan, focusAreas, formatDate,
-  initialState, integer, isDone, money, project, streams, tracks, weekStart
+  initialState, integer, isDone, money, project, tracks, weekStart
 } from './model';
 import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
@@ -11,6 +11,7 @@ import {
 import { FinanceNavigation, TransactionsPage, WalletPage } from './finance-ui';
 import { BudgetPage } from './budget-ui';
 import { WealthPage } from './wealth-ui';
+import { FinanceOverview, ReportPage } from './finance-report-ui';
 import { Badges, Tunas, TunasArt } from './engagement-ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
@@ -260,60 +261,28 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
 }
 
 export function FinancePage({ state, financial, date, goal, financeWorkspace, recordTransaction,
-  recordAllocation, goPage, financeTab: tab, setFinanceTab: setTab }) {
+  recordAllocation, goPage, financeTab: tab, setFinanceTab: setTab, downloadCsv, exportBackup }) {
+  const [transactionView, setTransactionView] = useState(null);
+  function menu(next) {
+    if (next === 'Transaksi' && tab !== next) setTransactionView(null);
+    setTab(next);
+  }
+  function viewTransactions(onDate, entryId) {
+    setTransactionView({ date: onDate, entryId });
+    setTab('Transaksi');
+  }
   return <div className="page-stack finance-workspace">
     <Heading title="Keuangan"/>
-    <FinanceNavigation value={tab} select={setTab} record={recordTransaction}/>
-    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial }} viewTransactions={() => setTab('Transaksi')} viewWealth={() => setTab('Tujuan & Aset')}/>}
+    <FinanceNavigation value={tab} select={menu} record={recordTransaction}/>
+    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions }}
+      viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} viewBudget={() => setTab('Budget')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
-      workspace={financeWorkspace} record={recordTransaction}/>}
+      workspace={financeWorkspace} record={recordTransaction} initialView={transactionView}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage }} mainPlan={goal} workspace={financeWorkspace}/>}
+    {tab === 'Laporan' && <ReportPage {...{ state, financial, date, downloadCsv, exportBackup }}/>}
   </div>;
-}
-
-function FinanceOverview({ state, financial, viewTransactions, viewWealth }) {
-  const { mainGoalBalance, walletTotal, assetValueTotal, income, expense, rate, creep, streamTotals, currentConsumption, lastConsumption } = financial;
-  const archive = state.finance.legacyArchive;
-  return <>
-    <Card className="feature-card"><div className="card-heading">
-      <div><h2>Saldo impian</h2><strong className="metric-value"><AnimatedNumber value={mainGoalBalance}/></strong></div>
-      <button className="button quiet" onClick={viewTransactions}>Lihat transaksi<ChevronRight size={16}/></button>
-    </div><div className="goal-details"><div><small>Rasio tabungan · target ≥ 50%</small>
-      <strong>{rate === null ? '—' : <AnimatedNumber value={rate} format={percentage}/>}</strong></div>
-      {rate !== null && rate >= 50 && <span className="status good">Target tercapai</span>}
-    </div></Card>
-    <div className="two-col finance-metrics">
-      <Metric label="Pemasukan periode ini" value={money(income)}/>
-      <Metric label="Pengeluaran periode ini" value={money(expense)}/>
-    </div>
-    <div className="two-col">
-      <Card><h2>Sumber pemasukan</h2>
-        {streams.map((stream, index) => <div className="bar-row" key={stream}>
-          <div><span>{stream}</span><strong>{money(streamTotals[index])}</strong></div>
-          <Progress value={streamTotals[index]} max={income} label={stream}/>
-        </div>)}
-      </Card>
-      <Card><div className="card-heading"><h2>Saldo dan aset</h2>
-        <button className="button quiet" onClick={viewWealth}>Tujuan &amp; Aset<ChevronRight size={16}/></button></div>
-        <dl className="finance-facts">
-          <div><dt>Dompet</dt><dd>{money(walletTotal)}</dd></div>
-          <div><dt>Tujuan utama</dt><dd>{money(mainGoalBalance)}</dd></div>
-          <div><dt>Aset</dt><dd>{money(assetValueTotal)}</dd></div>
-        </dl>
-      </Card>
-    </div>
-    <Card className={creep > 10 ? 'caution-card' : ''}><div className="icon-heading"><TriangleAlert size={19}/><h2>Pantau pengeluaran konsumtif</h2></div>
-      <p>{creep === null ? 'Belum ada pengeluaran konsumtif bulan lalu untuk dibandingkan.'
-        : creep > 10 ? `Pengeluaran konsumtif naik ${percentage(creep)} dibanding bulan lalu.`
-        : `Perubahan pengeluaran konsumtif ${percentage(creep)} dibanding bulan lalu.`}</p>
-      <small>Periode ini {money(currentConsumption)} · Periode lalu {money(lastConsumption)}</small>
-    </Card>
-    {archive?.balances.length > 0 && <Card><h2>Arsip saldo versi sebelumnya</h2>
-      {archive.balances.map(item => <div className="record" key={item.id}><span>{item.name} · {item.type === 'asset' ? 'Aset' : 'Utang'}</span><strong>{money(item.amount)}</strong></div>)}
-    </Card>}
-  </>;
 }
 
 function Slider({ label, value, min = 0, max, step = 1, format, onChange }) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
 import { formatDate, integer, isDate, money, uid } from './model';
 import { MAIN_GOAL_ID, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
@@ -309,12 +309,14 @@ function TransactionDetail({ entry, indexes, profile, finance, edit, remove }) {
 
 const initialFilters = { search: '', time: 'all', wallet: '', type: '', subcategory: '', tag: '', from: '', to: '' };
 
-export function TransactionsPage({ finance, profile, financial, workspace, record }) {
+export function TransactionsPage({ finance, profile, financial, workspace, record, initialView }) {
   const mobile = useMobile();
-  const [filters, setFilters] = useState(initialFilters);
-  const [selected, setSelected] = useState('');
+  const [filters, setFilters] = useState(() => initialView?.date
+    ? { ...initialFilters, time: 'custom', from: initialView.date, to: initialView.date } : initialFilters);
+  const [selected, setSelected] = useState(initialView?.entryId || '');
   const [limit, setLimit] = useState(50);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(Boolean(initialView?.date));
+  const shownInitialDetail = useRef(false);
   const indexes = useMemo(() => ({
     wallets: new Map(finance.wallets.map(item => [item.id, item])),
     subcategories: new Map(finance.subcategories.map(item => [item.id, item]))
@@ -346,6 +348,11 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
     if (mobile) workspace.detail('Detail transaksi', dismiss => <TransactionDetail entry={item} {...detailProps}
       edit={row => dismiss(() => record(row))} remove={row => dismiss(() => workspace.removeTransaction(row.id))}/>);
   }
+  useEffect(() => {
+    if (shownInitialDetail.current) return;
+    shownInitialDetail.current = true;
+    if (mobile && initialView?.entryId && entry?.id === initialView.entryId) choose(entry);
+  }, [entry, mobile, initialView]);
   return <>
     <div className="finance-toolbar">
       <Field label="Cari catatan"><div className="finance-search"><Search size={16} aria-hidden="true"/>
@@ -393,7 +400,7 @@ export function FinanceNavigation({ value, select, record }) {
   return <>
     <div className="finance-nav-row">
       <nav className="finance-nav" aria-label="Menu Keuangan">
-        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset'].map(tab => <button className="button quiet" key={tab}
+        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
           aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
