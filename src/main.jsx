@@ -6,6 +6,7 @@ import { activity, finances, formatDate, initialState, isDone, plan, readBackup,
 import { DreamsPage, FinancePage, LifePage, ReflectionPage, SimulationPage, StepsPage, TodayPage } from './pages';
 import { editorConfig } from './editors';
 import { Dialog, Toast } from './ui';
+import { Opening, useOpening } from './opening';
 import './styles.css';
 
 const { account, owner } = document.body.dataset;
@@ -82,6 +83,7 @@ function Backup({ state, replaceState, close, notify, ask }) {
 }
 
 function App() {
+  const [opening, finishOpening] = useOpening();
   const [loaded] = useState(load);
   const [state, setState] = useState(loaded.state);
   const current = useRef(state);
@@ -237,9 +239,12 @@ function App() {
       {state.dark ? <Sun size={17}/> : <Moon size={17}/>}Mode tampilan
     </button>
   </>;
-  return <div className="layout">
+  return <div className="layout" data-opening={opening || undefined}
+    onClickCapture={() => { if (opening) finishOpening(); }}
+    onKeyDownCapture={event => { if (opening && (event.key === 'Tab' || event.key === 'Escape')) finishOpening(); }}>
+    {opening === 'full' && <Opening finish={finishOpening}/>}
     <aside className="sidebar">
-      <button className="app-logo" onClick={() => selectTab(0)}><span><ArrowUpRight size={23}/></span>Langkah</button>
+      <button className="app-logo" onClick={() => selectTab(0)}><span data-opening-anchor><ArrowUpRight size={23}/></span>Langkah</button>
       <nav aria-label="Menu utama">
         {navigation.map((_, index) => menuButton(index, () => selectTab(index)))}
       </nav>
@@ -251,11 +256,11 @@ function App() {
         aria-current={secondary.includes(tab) ? 'page' : undefined}><Ellipsis size={20} aria-hidden="true"/>Lainnya</button>
     </nav>
     <main className="content">
-      <header className="topbar"><time dateTime={date}><CalendarDays size={17}/>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
+      <header className="topbar"><span className="mobile-brand" data-opening-anchor aria-label="Langkah"><ArrowUpRight size={18}/></span><time dateTime={date}><CalendarDays size={17}/>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
         <button className="button quiet" onClick={() => setDialog({ title: 'Cadangan data', backup: true })}><Download size={16}/>Cadangan data</button>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
-        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection }}/>
+        <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening }}/>
       </div>
     </main>
     {more && <Dialog close={() => setMore(false)} config={{

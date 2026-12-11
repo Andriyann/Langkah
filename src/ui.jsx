@@ -29,44 +29,72 @@ export function Metric({ label, value, detail, good }) {
 }
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function AnimatedNumber({ value, format = money }) {
-  const [shown, setShown] = useState(() => reduced() ? value : 0);
+export function AnimatedNumber({ value, format = money, opening, introOnly = false }) {
+  const [shown, setShown] = useState(() => reduced() || (introOnly && opening !== 'full') ? value : 0);
   const displayed = useRef(shown);
   useEffect(() => {
     const start = displayed.current;
-    const duration = motionDuration('--motion-progress');
-    if (!duration || start === value) {
+    const full = opening === 'full';
+    const duration = motionDuration(full ? '--opening-count' : '--motion-progress');
+    const delay = full ? motionDuration('--opening-count-delay') : 0;
+    if (!duration || start === value || (introOnly && !full)) {
       displayed.current = value;
       setShown(value);
       return;
     }
-    const begin = performance.now();
+    const begin = performance.now() + delay;
     let frame;
     const animate = now => {
-      const progress = Math.min(1, (now - begin) / duration);
+      const progress = Math.max(0, Math.min(1, (now - begin) / duration));
       displayed.current = start + (value - start) * (1 - Math.pow(1 - progress, 3));
       setShown(displayed.current);
       if (progress < 1) frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [value]);
+  }, [value, opening, introOnly]);
   return <><span className="sr-only">{format(value)}</span><span aria-hidden="true">{format(shown)}</span></>;
 }
 
-export function Progress({ value, max, label }) {
+export function Progress({ value, max, label, opening, introOnly = false }) {
   const current = Math.max(0, Math.min(value, max));
-  const [ratio, setRatio] = useState(0);
+  const [ratio, setRatio] = useState(() => introOnly && opening !== 'full' && max ? current / max : 0);
   useEffect(() => {
-    if (reduced()) return setRatio(max ? current / max : 0);
+    const next = max ? current / max : 0;
+    if (reduced() || (introOnly && opening !== 'full')) return setRatio(next);
+    if (opening === 'full') {
+      const timer = setTimeout(() => setRatio(next), motionDuration('--opening-progress-delay'));
+      return () => clearTimeout(timer);
+    }
     let frame;
     const start = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setRatio(max ? current / max : 0)); });
     return () => { cancelAnimationFrame(start); cancelAnimationFrame(frame); };
-  }, [current, max]);
+  }, [current, max, opening, introOnly]);
   return <div className="progress-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max || 1} aria-valuenow={current}>
     <span className="progress-fill" style={{ transform: `scaleX(${ratio})` }}/>
   </div>;
 }
+export function ProgressRing({ value, max, opening }) {
+  const [ready, setReady] = useState(opening !== 'full');
+  useEffect(() => {
+    if (opening !== 'full') return setReady(true);
+    const timer = setTimeout(() => setReady(true), motionDuration('--opening-progress-delay'));
+    return () => clearTimeout(timer);
+  }, [opening]);
+  const segments = 36;
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  const filled = Math.round(ratio * segments);
+  return <svg className="opening-ring" viewBox="0 0 56 56" aria-hidden="true">
+    <circle className="ring-track" cx="28" cy="28" r="23"/>
+    <g transform="translate(28 28)">
+      {Array.from({ length: filled }, (_, segment) => <line key={segment} x1="0" y1="-23" x2="4" y2="-23"
+        transform={`rotate(${segment * 360 / segments})`} className={ready ? 'ring-on' : 'ring-off'}
+        style={{ '--ring-step': segment }}/>)}
+    </g>
+    <text x="28" y="28" textAnchor="middle" dominantBaseline="central">{integer.format(Math.round(ratio * 100))}%</text>
+  </svg>;
+}
+
 export function Field({ label, children, ...props }) {
   return <label className="field"><span>{label}</span>{children ?? <input {...props}/>}</label>;
 }

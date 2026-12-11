@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Flame, LockKeyhole, Plus, Search, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   addDays, buckets, consecutive, curve, dateSpan, focusAreas, formatDate,
@@ -6,7 +6,7 @@ import {
 } from './model';
 import {
   AnimatedNumber, Calendar, Card, DeleteButton, EditButton, Empty, Field, GrowthChart, Heading, Metric, MoneyField,
-  Progress, Select
+  Progress, ProgressRing, Select
 } from './ui';
 
 const emptySteps = 'Belum ada langkah. Pilih tindakan yang bisa kamu mulai dalam dua menit.';
@@ -50,7 +50,20 @@ function Onboarding({ state, edit }) {
   </Card>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening }) {
+  const hour = new Date().getHours();
+  const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
+  const streak = consecutive(counts, date);
+  const previousStreak = useRef(streak);
+  const [roll, setRoll] = useState(false);
+  useEffect(() => {
+    const increased = streak > previousStreak.current;
+    previousStreak.current = streak;
+    if (!increased) { setRoll(false); return; }
+    setRoll(true);
+    const handle = setTimeout(() => setRoll(false), 250);
+    return () => clearTimeout(handle);
+  }, [streak]);
   const currentSteps = state.steps.filter(step =>
     (!step.date || step.date <= date)
       && (step.repeat === 'daily' || !isDone(step, date) || step.done.includes(date))
@@ -61,33 +74,41 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
   const countdown = goal.days === null ? 'Atur tanggal lahir' : goal.days > 0
     ? `${integer.format(goal.days)} hari menuju target` : goal.days === 0 ? 'Target jatuh hari ini' : 'Tenggat telah lewat';
   return <div className="page-stack">
-    <section className="hero">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="eyebrow">RUANG TUMBUHMU</p>
-        <button className="hero-badge" onClick={() => edit('profile')}>{countdown}</button>
+    <section className="hero opening-hero">
+      <div className="flex flex-wrap items-center justify-between gap-3" data-opening-item="greeting">
+        <p className="eyebrow">{greeting}</p>
+        <button className="hero-badge" onClick={() => edit('profile')}>{goal.days > 0
+          ? <><AnimatedNumber value={goal.days} format={integer.format} opening={opening} introOnly/> hari menuju target</>
+          : countdown}</button>
       </div>
-      <h1>Satu langkah kecil.</h1>
-      <p>Pilih satu hal yang bisa kamu lakukan hari ini.</p>
-      <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
+      <h1 className="opening-title"><span><span>Satu langkah</span></span>{' '}<span><span>kecil.</span></span></h1>
+      <div data-opening-item="action"><p>Pilih satu hal yang bisa kamu lakukan hari ini.</p>
+        <button className="button primary" onClick={() => edit('steps')}><Plus size={18}/>Tambah langkah</button>
+      </div>
     </section>
     <Onboarding state={state} edit={edit}/>
-    <div className="two-col daily-layout">
+    <div className="two-col daily-layout" data-opening-item="steps">
       <Card><h2>Langkah hari ini</h2><StepList items={currentSteps.slice(0, 5)} {...{ date, edit, toggle, remove }}/></Card>
       <Card><h2>7 hari terakhir</h2><Calendar date={date} counts={counts} days={7}/>
-        <p className="streak"><Flame size={18}/><strong key={consecutive(counts, date)}>{consecutive(counts, date)} hari</strong> berturut-turut</p>
+        <p className="streak"><Flame size={18} className="streak-flame" aria-hidden="true"/>
+          <strong className="streak-number"><span data-streak-roll={roll ? '' : undefined}>
+            <AnimatedNumber value={streak} format={integer.format} opening={opening} introOnly/> hari
+          </span></strong> berturut-turut</p>
       </Card>
     </div>
-    <h2 className="line-heading">Impianmu</h2>
+    <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading">Impianmu</h2>
     <Card>
       <div className="card-heading"><div><h2>{state.profile.name}</h2><p className="muted">{state.profile.why}</p></div><EditButton onClick={() => edit('profile')}/></div>
-      <p className="goal-number"><AnimatedNumber value={balance}/> <small>/ {money(state.profile.target)}</small></p>
-      <Progress value={balance} max={state.profile.target} label="Progres impian"/>
+      <div className="goal-progress-heading"><p className="goal-number"><AnimatedNumber value={balance} opening={opening} introOnly/> <small>/ {money(state.profile.target)}</small></p>
+        <ProgressRing value={balance} max={state.profile.target} opening={opening}/>
+      </div>
+      <Progress value={balance} max={state.profile.target} label="Progres impian" opening={opening} introOnly/>
       <div className="goal-details">
         <div><small>Sisa menuju target</small><strong>{money(goal.gap)}</strong></div>
         <div><small>Target nabung bulan ini</small><strong>{goal.monthGoal === null ? 'Atur tenggat' : money(goal.monthGoal)}</strong></div>
         {goal.due && <span className={`status ${onTrack ? 'good' : 'warning'}`}>{onTrack ? 'Sesuai rencana' : 'Perlu dipercepat'}</span>}
       </div>
-    </Card>
+    </Card></div>
   </div>;
 }
 
