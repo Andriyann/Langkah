@@ -1,6 +1,6 @@
 # Langkah
 
-Langkah membantu mengelola rutinitas harian dan memantau target finansial pribadi. Tujuh menu mencakup Hari ini, Impian, Langkah, Keuangan, Simulasi, Peta Hidup, dan Refleksi.
+Langkah membantu mengelola rutinitas harian dan memantau target finansial pribadi. Gunakan Hari ini untuk rutinitas dan Impian, Keuangan, serta Simulasi untuk memantau target.
 
 ## Jalankan lokal
 
@@ -21,13 +21,26 @@ Vercel menjalankan fungsi login di `api/access.js` dan menyajikan dashboard Reac
 
 - Data catatan, transaksi, dan pengaturan tersimpan per akun di browser. **Cadangan data** menyediakan ekspor, impor, data contoh, dan pengosongan catatan. Cadangan versi lama dapat diimpor dan dimigrasikan.
 - Tanggal target mengikuti ulang tahun ke-24 bila tanggal lahir sudah diisi. Tenggat khusus dapat diatur di Impian.
-- Saldo Brankas Impian terdiri dari saldo awal dan alokasi. Alokasi memindahkan dana dari Operasional Hidup dan tidak dihitung sebagai pengeluaran atau pemasukan baru. Saving rate dihitung dari pemasukan dikurangi pengeluaran, dibagi pemasukan.
+- Keuangan v3 memuat Ringkasan, Dompet, Transaksi, Budget, Tujuan & Aset, dan Laporan. Saldo dompet dihitung dari saldo awal dan transaksi. Impian utama memakai profil yang sama dengan Hari ini, Impian, dan Simulasi.
+- Alokasi memindahkan dana dompet ke tujuan atau aset. Rasio menabung dihitung dari alokasi dibagi pemasukan. Transfer dan penyesuaian saldo dicatat terpisah dari pemasukan, pengeluaran, dan alokasi.
+- **Laporan** mengekspor CSV sesuai periode yang dipilih. Cadangan JSON berisi seluruh data akun, termasuk catatan di luar Keuangan.
 - Estimasi milestone memakai rata-rata alokasi bulanan dalam riwayat. Simulasi memakai setoran bulanan dan imbal hasil tahunan efektif yang dimasukkan. Tanggal simulasi mengikuti jadwal setoran bulanan.
+
+## Verifikasi Keuangan v3
+
+```sh
+node scripts/verify-keuangan.mjs
+npm run build
+```
+
+Lihat [rancangan](docs/keuangan-v3.md) dan [checklist penerimaan](docs/keuangan-v3-checklist.md).
 
 ## Struktur
 
 - `src/main.jsx` menyiapkan navigasi, penyimpanan, dan cadangan.
-- `src/pages.jsx` menyusun tujuh halaman.
-- `src/model.js` menangani migrasi, tanggal, dan perhitungan.
+- `src/pages.jsx` menyusun halaman utama dan navigasi subtab Keuangan.
+- `src/model.js` menangani format state, migrasi, dan hubungan progres tujuan utama.
+- `src/finance-model.js` menghitung saldo, budget, dan total per periode.
+- `src/finance-report.js` menghitung laporan dan menyusun CSV.
 - `src/editors.jsx` dan `src/ui.jsx` berisi formulir dan komponen antarmuka.
 - `api/access.js` dan `lib/app-shell.mjs` menangani akses produksi.

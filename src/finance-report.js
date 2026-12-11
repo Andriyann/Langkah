@@ -68,7 +68,7 @@ export function financialHealth(finance, financial, period, asOf) {
 
 function csvString(value) {
   const text = String(value ?? '');
-  const safe = /^\s*[=+@-]/u.test(text) || /^[\t\r\n]/u.test(text) ? "'" + text : text;
+  const safe = /^\s*[-=+@＝＋＠－]/u.test(text) || /^[\t\r\n]/u.test(text) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 

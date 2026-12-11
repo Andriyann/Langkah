@@ -309,12 +309,16 @@ assert.equal(financialHealth(emptyFinance, emptySummary, selectedPeriod, date).s
 assert.equal(reportPeriods(emptyFinance.periodRules, periodFor(emptyFinance.periodRules, '0001-01-01')).length, 1);
 const csvState = initialState();
 csvState.finance = structuredClone(reportFinance);
-csvState.finance.transactions.push(tx('formula', 'expense', 45, { note: '=1+1, "catatan"\nbaris', tags: [' +1'] }));
+csvState.finance.transactions.push(tx('formula', 'expense', 45, { note: '=1+1, "catatan"\nbaris', tags: [' +1', '＝1+1'] }));
 const csv = transactionsCsv(csvState, selectedPeriod, date);
 assert.ok(csv.startsWith('\uFEFF"Tanggal","Jenis","Nominal (Rp)"'));
 assert.match(csv, /"Pengeluaran",45,/);
 assert.ok(csv.includes('"\'=1+1, ""catatan""\nbaris"'));
-assert.ok(csv.includes('"\' +1"'));
+assert.ok(csv.includes('"\' +1 | ＝1+1"'));
+const fullwidth = transactionsCsv({ ...csvState, finance: { ...csvState.finance, transactions: [
+  tx('fullwidth', 'expense', 10, { note: '　＝1+1' })
+] } }, selectedPeriod, date);
+assert.ok(fullwidth.includes('"\'　＝1+1"'));
 assert.equal(csv.includes('2026-11-10'), false);
 assert.equal(csv.includes('2026-12-12'), false);
 assert.ok(csv.endsWith('\r\n'));
