@@ -533,7 +533,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
   </>;
 }
 
-export function FinanceNavigation({ value, select, record }) {
+export function FinanceNavigation({ value, select, record, dueCount = 0 }) {
   const menu = useRef(null);
   useEffect(() => {
     const rail = menu.current;
@@ -573,7 +573,8 @@ export function FinanceNavigation({ value, select, record }) {
         tabs[next].click();
       }}>
         {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan', 'Utang & Piutang'].map(tab => <button className="button quiet" key={tab}
-          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3', 'Utang & Piutang': 'HandCoins' }[tab]}/>{tab}</button>)}
+          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3', 'Utang & Piutang': 'HandCoins' }[tab]}/>{tab}{tab === 'Utang & Piutang' && dueCount > 0 &&
+          <span className="tag" aria-label={`${dueCount} pinjaman perlu perhatian`}>{dueCount}</span>}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
     </div>

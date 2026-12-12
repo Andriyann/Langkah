@@ -1,3 +1,4 @@
+import { dueLoans, LoanReminders } from './loan-payment-ui';
 import { LoanPage } from './loan-ui';
 import { IconBadge } from './icons';
 import { useEffect, useRef, useState } from 'react';
@@ -84,7 +85,7 @@ function QuickStep({ save }) {
   </div>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth, goalFlash }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth, goalFlash, financeWorkspace }) {
   const hour = new Date().getHours();
   const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
   const streak = consecutive(counts, date);
@@ -147,6 +148,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
         </div>
       </Card>
     </div>
+    <LoanReminders finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>
     <Onboarding {...{ state, edit, recordTransaction }}/>
     <div className="opening-goal" data-opening-item="goal"><h2 className="line-heading themed-heading"><IconBadge name="Sunrise" tone="goal" size={16}/>Impianmu</h2>
     <Card>
@@ -279,7 +281,7 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
   }
   return <div className="page-stack finance-workspace">
     <Heading title="Keuangan" icon="CircleDollarSign"/>
-    <FinanceNavigation value={tab} select={menu} record={recordTransaction}/>
+    <FinanceNavigation value={tab} select={menu} record={recordTransaction} dueCount={dueLoans(state.finance,date).length}/>
     {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions }}
       viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewWallets={() => setTab('Dompet')} viewBudget={() => setTab('Budget')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}

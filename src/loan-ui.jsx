@@ -1,7 +1,8 @@
+import { paymentPlan } from './loan-payment';
+import { downloadLoanCalendar, LoanCollection, openLoanPayment } from './loan-payment-ui';
 import { useState } from 'react';
 import { IconBadge } from './icons';
 import { addDays, addMonths, formatDate, money, uid } from './model';
-import { loanPrincipalAt } from './loan-model';
 import { loanSchedule } from './loan-schedule';
 import { AnimatedNumber, Card, Empty, Field, MoneyField, Progress, Select, TextArea, numberFrom } from './ui';
 import { useMobile } from './finance-ui';
@@ -112,7 +113,7 @@ function createLoan(workspace, finance, date, balances, direction) {
   });
 }
 
-function LoanDetail({ record, finance, date }) {
+function LoanDetail({ record, finance, date, financial, workspace }) {
   const { loan, remaining, due, status, person } = record;
   const rows = finance.transactions.filter(item => item.loanId === loan.id && item.date <= date);
   const principal = loan.openingPrincipal + rows.filter(item => item.loanRole === 'disbursement').reduce((sum, item) => sum + item.amount, 0);
@@ -122,9 +123,22 @@ function LoanDetail({ record, finance, date }) {
   </div><p>{status[0]} · {formatDate(due)}</p><strong className="finance-detail-amount">{money(remaining)}</strong>
     <dl className="finance-facts"><div><dt>Pokok tercatat</dt><dd>{money(principal)}</dd></div>
       <div><dt>Pokok terbayar</dt><dd>{money(paid)}</dd></div></dl>
+    {remaining > 0 && <div className="transaction-choices">
+      {!loan.archivedOn && <button className="button primary" onClick={() => openLoanPayment(workspace,record,finance,financial.wallets,date)}>
+        {loan.direction === 'debt' ? 'Catat pembayaran' : 'Catat penerimaan'}
+      </button>}
+      <button className="button quiet" onClick={() => downloadLoanCalendar(record)}>Unduh .ics</button>
+    </div>}
+    {remaining > 0 && loan.direction === 'receivable' && <LoanCollection record={record} notify={workspace.notify}
+      whatsapp={finance.counterparties.find(item => item.id === loan.counterpartyId)?.whatsapp}/>}
     <h3>Jalan Lunas</h3>
     <Progress value={principal - remaining} max={principal} label="Progres pokok"/>
-    <ol className="transaction-wallet-rail loan-stones">{[25,50,75,100].map(percent =>
+    <ol className="transaction-wallet-rail loan-stones">
+      {record.installments.length > 1 ? record.installments.map((row, index) =>
+        <li key={row.due} className="transaction-chip" data-complete={row.principal === 0}
+          aria-current={record.next?.due === row.due ? 'step' : undefined}>
+          {row.principal === 0 ? '✓ ' : ''}Cicilan {index + 1} · {formatDate(row.due, {day:'numeric',month:'short'})}
+        </li>) : [25,50,75,100].map(percent =>
       <li className="transaction-chip" data-complete={principal > 0 && BigInt(principal - remaining) * 100n >= BigInt(principal) * BigInt(percent)}
         key={percent}>{percent}%</li>)}</ol>
     {!!rows.length && <><h3>Riwayat</h3><ul>{rows.map(item => <li key={item.id}>{formatDate(item.date)} · {item.note || 'Gerakan pokok'} · {money(item.amount)}</li>)}</ul></>}
@@ -142,9 +156,9 @@ export function LoanPage({ finance, date, financial, workspace }) {
   const [selection, select] = useState('');
   const people = new Map(finance.counterparties.map(item => [item.id,item.name]));
   const records = finance.loans.filter(loan => loan.startedOn <= date).map(loan => {
-    const remaining = loanPrincipalAt(finance, loan.id, date);
-    const due = (loan.terms.findLast(term => term.effectiveOn <= date) || loan.terms[0]).firstDue;
-    return { loan, remaining, due, status: statusFor(remaining,due,date), person: people.get(loan.counterpartyId) };
+    const plan = paymentPlan(finance,loan,date);
+    const due = plan.next?.due || plan.lastDue;
+    return { loan, ...plan, due, status: statusFor(plan.remaining,due,date), person: people.get(loan.counterpartyId) };
   });
   const total = direction => records.filter(item => item.loan.direction === direction).reduce((sum,item) => sum + item.remaining, 0);
   const debts = total('debt'), receivables = total('receivable');
@@ -159,7 +173,7 @@ export function LoanPage({ finance, date, financial, workspace }) {
   const add = direction => createLoan(workspace, finance, date, financial.wallets, direction);
   function show(item) {
     select(item.loan.id);
-    if (mobile) workspace.detail('Detail pinjaman', <LoanDetail record={item} {...{ finance,date }}/>);
+    if (mobile) workspace.detail('Detail pinjaman', <LoanDetail record={item} {...{ finance,date,financial,workspace }}/>);
   }
   return <div className="page-stack">
     <Card className="feature-card"><div className="card-heading"><h2>Posisi utang-piutang</h2>
@@ -199,7 +213,7 @@ export function LoanPage({ finance, date, financial, workspace }) {
           <button className="transaction-chip" onClick={() => add('debt')}>Aku punya utang</button>
           <button className="transaction-chip" onClick={() => add('receivable')}>Ada yang berutang padaku</button>
         </div>}</>}</Card>
-      {!mobile && detail && <Card><LoanDetail record={detail} {...{ finance,date }}/></Card>}
+      {!mobile && detail && <Card><LoanDetail record={detail} {...{ finance,date,financial,workspace }}/></Card>}
     </div>
   </div>;
 }

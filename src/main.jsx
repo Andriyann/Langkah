@@ -489,6 +489,14 @@ function App() {
     return true;
   }
   const financeWorkspace = {
+    lastWalletId: prefs.lastWalletId,
+    loanFeedback: closed => {
+      vibrate();
+      if (closed) {
+        respond('milestone', 'Satu pinjaman sudah lunas!');
+        celebrate('loan-paid');
+      }
+    },
     form: config => setDialog({ ...config, mobileSheet: true, dialogKey: uid() }),
     detail: (title, content) => setDialog({ title, content, sheet: true, dialogKey: uid() }),
     confirm: ask,

@@ -383,3 +383,4 @@ dialog.mobile-sheet .transaction-amount input[name="amount"] { font-size: 40px; 
 .loan-stones [data-complete=true] { background: var(--lime); color: var(--lime-text); }
 .loan-status { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .loan-status .icon-badge { width: 23px; height: 23px; }
+.loan-stones [aria-current=step] { border-color: var(--focus-ring); outline-offset: -3px; }
