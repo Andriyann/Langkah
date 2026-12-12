@@ -30,3 +30,12 @@ assert.match(calendar,/DTSTART:20261213T190000\r\nRRULE:FREQ=WEEKLY;BYDAY=SU\r\n
 assert.ok(calendar.includes('TRIGGER:PT0S\r\n'));
 assert.ok(calendar.split('\r\n').every(line=>Buffer.byteLength(line)<=75));
 console.log('✓ Pengingat: jam lokal, hari, snooze, pergantian tanggal, transaksi selesai, dan iCalendar.');
+
+const {createPin,checkPin,failedPin}=await import('../src/profile-pin.js');
+const pin=await createPin('123456');
+assert.notEqual(pin.hash,'123456');
+assert.ok(await checkPin('123456',pin));
+assert.equal(await checkPin('111111',pin),false);
+assert.equal(failedPin({...pin,failures:2},10000).retryAt,18000);
+assert.equal(failedPin({...pin,failures:10},10000).retryAt,310000);
+console.log('✓ PIN lokal: PBKDF2, verifikasi, dan batas jeda percobaan.');

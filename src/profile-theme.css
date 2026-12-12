@@ -218,3 +218,7 @@ button:hover > .profile-avatar, button:focus-visible > .profile-avatar { transfo
 @media(prefers-reduced-motion:reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+.profile-pin-gate { display: grid; place-items: center; min-height: 100dvh; padding: 16px; }
+.profile-pin-gate .card { max-width: 425px; width: 100%; }
+.profile-pin-gate form + form { margin-top: 12px; }

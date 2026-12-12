@@ -1,3 +1,4 @@
+import { PinSettings } from './profile-pin-ui';
 import { ProfileHelp } from './profile-help';
 import { ReminderSettings } from './profile-reminder-ui';
 import { ProfileIdentity, ProfileTheme } from './profile-ui';
@@ -175,6 +176,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
       <p>Mata uang · Rupiah (IDR)</p><small>{state.finance.wallets.length ? 'Nominal dompet tercatat dalam rupiah.' : 'Langkah mencatat nominal dalam rupiah.'}</small>
       <p>Bahasa · Indonesia <span className="tag">Bahasa lain segera</span></p>
     </form></Card>
+    <PinSettings lock={profileProps.pinLock} ask={profileProps.ask} notify={notify}/>
     <ProfileHelp {...{prefs,setPrefs}} startTour={profileProps.startTour}/>
     <Card><h2 className="themed-heading"><IconBadge name="DatabaseBackup" tone="asset" size={16}/>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
       <button className="button quiet settings-save" onClick={openBackup}><Download size={16}/>Cadangan data</button></Card>

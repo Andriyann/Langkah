@@ -1,3 +1,5 @@
+import { pinKey } from './profile-pin';
+import { PinGate, useLocalPin } from './profile-pin-ui';
 import { ProfileTour } from './profile-help';
 import { ActiveReminder } from './profile-reminder-ui';
 import { Avatar } from './profile-avatar';
@@ -108,6 +110,7 @@ function Backup({ state, replaceState, close, notify, ask, onExport }) {
 }
 
 function App() {
+  const pinLock = useLocalPin(pinKey(account));
   const [profileAvatar,setProfileAvatar] = useState(() => {
     try { return readAvatar(localStorage,avatarKey(account)); } catch { return {avatar:null,invalid:true}; }
   });
@@ -608,6 +611,7 @@ function App() {
     {isOwner && <a className={className} href="/akses"><ShieldCheck size={17}/>Kelola akses</a>}
     {account && <form action="/api/access?action=logout" method="post"><button className={className} type="submit"><LogOut size={17}/>Keluar</button></form>}
   </>;
+  if (pinLock.locked) return <PinGate lock={pinLock} email={account}/>;
   return <div className="layout" data-opening={opening || undefined}
     onClickCapture={() => { if (opening) finishOpening(); }}
     onKeyDownCapture={event => { if (opening && (event.key === 'Tab' || event.key === 'Escape')) finishOpening(); }}>
@@ -645,7 +649,7 @@ function App() {
         <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab, goalFlash }}
           downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
           exportBackup={exportProfileBackup} startTour={()=>setTourOpen(true)}
-          streak={streak} avatar={profileAvatar.avatar} avatarInvalid={profileAvatar.invalid} {...{openAvatar,updateAvatar}}
+          pinLock={pinLock} ask={ask} streak={streak} avatar={profileAvatar.avatar} avatarInvalid={profileAvatar.invalid} {...{openAvatar,updateAvatar}}
           profileAccount={{email:account,owner:isOwner}}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
