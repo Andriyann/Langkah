@@ -2,8 +2,8 @@ import { walletBrand, walletBrands } from './wallet-brands';
 import { Icon, IconBadge, transactionIcon, transactionTone } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
-import { formatDate, integer, isDate, money, uid } from './model';
-import { MAIN_GOAL_ID, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
+import { addDays, formatDate, integer, isDate, money, uid } from './model';
+import { MAIN_GOAL_ID, summarizeFinance, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
 import {
   deleteWallet, filteredTransactions, linkedDestination, moveWalletHistory, moveWalletOrder, needsReconciliation,
   orderedWallets, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact,
@@ -58,7 +58,7 @@ export function useMobile() {
 
 function WalletIcon({ wallet }) {
   const brand = walletBrand(wallet.kind, wallet.name);
-  if (brand) return <span className="wallet-brand"><img src={`/wallet-logos/${brand[0]}.svg`} alt=""/></span>;
+  if (brand) return <span className="wallet-brand" aria-hidden="true">{brand[1].replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase()}</span>;
   return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet' }[wallet.kind]} tone="wallet"/>;
 }
 
@@ -238,6 +238,12 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
   const wallets = orderedWallets(finance.wallets.filter(row => active(row) || row.id === original?.walletId || row.id === original?.toWalletId));
   const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId)
     || wallets.find(active);
+  const [amount, setAmount] = useState(original?.amount || 0);
+  const [amountVersion, resetAmount] = useState(0);
+  const [search, setSearch] = useState('');
+  const [direction, setDirection] = useState(original?.direction || 'increase');
+  const [toWallet, setToWallet] = useState(original?.toWalletId || '');
+  const [customDate, setCustomDate] = useState(false);
   const [note, setNote] = useState(original?.note || '');
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [type, setType] = useState(original?.type || draft?.type || 'expense');
@@ -245,6 +251,13 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
   const [entryDate, setDate] = useState(original?.date || date);
   const [subcategoryId, setSubcategory] = useState(original?.subcategoryId || '');
   const [destination, setDestination] = useState(destinationKey(original?.destination || draft?.destination));
+  const balances = useMemo(() => summarizeFinance(finance, date).wallets, [finance, date]);
+  const previewBalance = id => {
+    const applies = original && original.date <= date && [original.walletId, original.toWalletId].includes(id);
+    const previous = applies ? transactionImpact(original, id) : 0;
+    const next = entryDate <= date ? transactionImpact({ type, amount, direction, toWalletId: toWallet }, id) : 0;
+    return BigInt(balances.get(id) || 0) - BigInt(previous) + BigInt(next);
+  };
   const isCategorized = ['income', 'expense', 'allocation'].includes(type);
   const categories = new Map(finance.categories.map(item => [item.id, item.role]));
   const subcategories = finance.subcategories.filter(item => {
@@ -275,43 +288,52 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
     setSubcategory('');
   }
   return <div className="transaction-editor">
-    <div className="transaction-editor-top">
-      <Field label="Tanggal" type="date" name="date" required value={entryDate} onChange={event => setDate(event.target.value)}/>
-      <Select label="Jenis" name="type" options={TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])}
-        value={type} onChange={event => chooseType(event.target.value)}/>
-    </div>
-    <div className="transaction-type-options" role="group" aria-label="Jenis transaksi cepat">
-      {['expense', 'income', 'transfer'].map(kind => <button type="button" key={kind} className="transaction-chip"
-        aria-pressed={type === kind} onClick={() => chooseType(kind)}>
-        <Icon name={transactionIcon[kind]} size={16}/>{transactionLabels[kind]}
-      </button>)}
-    </div>
-    <div className="transaction-amount"><MoneyField label="Nominal (Rp)" name="amount" initial={original?.amount} required/></div>
-    <div className="transaction-section">
-      <Select label={type === 'transfer' ? 'Dompet asal' : 'Dompet'} name="walletId" required
-        options={[[ '', 'Pilih dompet' ], ...options(wallets, walletOption)]} value={walletId} onChange={event => setWallet(event.target.value)}/>
-      <div className="transaction-choices" role="group" aria-label="Dompet pilihan cepat">
-        {wallets.filter(active).slice(0, 4).map(wallet => <button type="button" key={wallet.id} className="transaction-chip"
-          aria-pressed={walletId === wallet.id} onClick={() => setWallet(wallet.id)}>
-          <WalletIcon wallet={wallet}/><span>{wallet.name}</span>
+    <input type="hidden" name="type" value={type}/>
+    <div className="transaction-type-options" role="group" aria-label="Jenis transaksi">
+      {(type === 'allocation' || type === 'adjustment' ? [type] : ['expense', 'income', 'transfer']).map(kind =>
+        <button type="button" key={kind} className="transaction-chip" aria-pressed={type === kind} onClick={() => chooseType(kind)}>
+          <Icon name={transactionIcon[kind]} size={16}/>{transactionLabels[kind]}
         </button>)}
+    </div>
+    <div className="transaction-amount" data-tone={transactionTone[type]}>
+      <MoneyField key={amountVersion} label="Nominal (Rp)" name="amount" initial={amount} onValue={setAmount} required initialFocus/>
+      <div className="transaction-choices">
+        {[10000, 50000, 100000].map(value => <button type="button" className="transaction-chip" key={value} onClick={() => {
+          if (Number.isSafeInteger(amount + value)) { setAmount(amount + value); resetAmount(version => version + 1); }
+        }}>+{value / 1000} rb</button>)}
       </div>
     </div>
-    {type === 'transfer' && <Select label="Dompet tujuan" name="toWalletId" required
-      options={[[ '', 'Pilih dompet tujuan' ], ...options(wallets.filter(item => item.id !== walletId), walletOption)]}
-      defaultValue={original?.toWalletId || ''}/>}
     {type === 'adjustment' && <Select label="Arah penyesuaian" name="direction"
-      options={[[ 'increase', 'Tambah saldo' ], [ 'decrease', 'Kurangi saldo' ]]} defaultValue={original?.direction || 'increase'}/>}
+      options={[[ 'increase', 'Tambah saldo' ], [ 'decrease', 'Kurangi saldo' ]]} value={direction} onChange={event => setDirection(event.target.value)}/>}
     {isCategorized && <div className="transaction-section">
-      <Select label="Subkategori" name="subcategoryId" value={selected?.id || ''}
-        onChange={event => chooseSubcategory(event.target.value)} options={[[ '', 'Tanpa subkategori' ], ...options(subcategories)]}/>
-      <div className="transaction-choices" role="group" aria-label="Subkategori pilihan cepat">
-        {subcategories.slice(0, 8).map(item => <button type="button" key={item.id} className="transaction-chip"
+      <input type="hidden" name="subcategoryId" value={selected?.id || ''}/>
+      <Field label="Cari subkategori" type="search" value={search} onChange={event => setSearch(event.target.value)}/>
+      <div className="transaction-choices" role="group" aria-label="Subkategori">
+        {subcategories.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase())).map(item => <button type="button" key={item.id} className="transaction-chip"
           aria-pressed={selected?.id === item.id} onClick={() => chooseSubcategory(selected?.id === item.id ? '' : item.id)}>
           <span aria-hidden="true">{categoryEmoji[item.icon] || '📌'}</span><span>{item.name}</span>
         </button>)}
       </div>
     </div>}
+    {(type === 'transfer' ? [['Dompet asal', 'walletId', walletId, setWallet], ['Dompet tujuan', 'toWalletId', toWallet, setToWallet]]
+      : [['Dompet', 'walletId', walletId, setWallet]]).map(([label, key, value, update], index) => <div className="transaction-section" key={key}>
+      {index === 1 && <button type="button" className="button quiet" disabled={!walletId || !toWallet} onClick={() => { setWallet(toWallet); setToWallet(walletId); }}>⇄ Tukar dompet</button>}
+      <input type="hidden" name={key} value={value}/>
+      <div className="transaction-wallet-rail" role="group" aria-label={label}>
+        {wallets.map(wallet => <button type="button" key={wallet.id} className="transaction-chip" aria-pressed={value === wallet.id}
+          onClick={() => update(wallet.id)}>
+          <WalletIcon wallet={wallet}/><span>{wallet.name}<small>{money(balances.get(wallet.id) || 0)}</small></span>
+        </button>)}
+      </div>
+    </div>)}
+    {type === 'transfer' && walletId && walletId === toWallet && <p className="error" role="status">Pilih dompet tujuan yang berbeda.</p>}
+    <div className="transaction-choices" role="group" aria-label="Tanggal transaksi">
+      {[['Hari ini', date], ['Kemarin', addDays(date, -1)]].map(([label, value]) => <button type="button" key={label} className="transaction-chip"
+        aria-pressed={!customDate && entryDate === value} onClick={() => { setCustomDate(false); setDate(value); }}>{label}</button>)}
+      <button type="button" className="transaction-chip" aria-expanded={customDate} onClick={() => setCustomDate(!customDate)}>Pilih tanggal</button>
+    </div>
+    {customDate ? <Field label="Tanggal" type="date" name="date" required value={entryDate} onChange={event => setDate(event.target.value)}/>
+      : <input type="hidden" name="date" value={entryDate}/>}
     {type === 'allocation' && <Select label="Tujuan atau aset" name="destination" required value={destination}
       onChange={event => setDestination(event.target.value)} options={[[ '', 'Pilih tujuan atau aset' ], ...destinationOptions]}/>}
     {activeDestination && <p className="finance-path" role="status">
@@ -332,7 +354,14 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
           }}>{emoji}</button>)}
       </div>}
     </div>
-    <Field label="Tag (pisahkan dengan koma)" name="tags" maxLength={300} defaultValue={original?.tags.join(', ')}/>
+    <details><summary>Tambah detail</summary>
+      <div className="transaction-choices">{['allocation', 'adjustment'].map(kind => <button type="button" key={kind}
+        className="transaction-chip" aria-pressed={type === kind} onClick={() => chooseType(type === kind ? 'expense' : kind)}>{transactionLabels[kind]}</button>)}</div><Field label="Tag (pisahkan dengan koma)" name="tags" maxLength={300} defaultValue={original?.tags.join(', ')}/></details>
+    {amount > 0 && walletId && (type !== 'transfer' || (toWallet && toWallet !== walletId)) && <div className="muted">
+      {(type === 'transfer' ? [walletId, toWallet] : [walletId]).map(id => <p key={id}>
+        Saldo {wallets.find(wallet => wallet.id === id)?.name} setelah ini · {money(previewBalance(id))}
+      </p>)}
+    </div>}
   </div>;
 }
 

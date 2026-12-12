@@ -358,3 +358,9 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .transaction-section > .button { justify-self: start; min-height: 44px; }
 .transaction-emojis .transaction-chip { min-width: 44px; font-size: 1.2rem; }
 @media (max-width: 380px) { .transaction-type-options .transaction-chip { gap: 3px; padding-inline: 4px; } }
+.transaction-wallet-rail { display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
+.transaction-wallet-rail .transaction-chip { flex: 0 0 auto; max-width: 240px; }
+.transaction-editor .transaction-amount input { font-size: max(40px, 1em); color: var(--icon-color); }
+.transaction-amount .transaction-choices { margin-top: 8px; }
+dialog.mobile-sheet .transaction-amount input[name="amount"] { font-size: 40px; padding-inline-start: 44px; }
+.transaction-wallet-rail small { display: block; color: inherit; }
