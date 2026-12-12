@@ -104,7 +104,7 @@ const v2 = {
 const original = structuredClone(v2);
 const migrated = readBackup(v2);
 assert.deepEqual(v2, original);
-assert.equal(migrated.version, 3);
+assert.equal(migrated.version, 4);
 for (const key of ['profile', 'dark', 'steps', 'supporting', 'reviews', 'lessons', 'phases', 'principles', 'focus', 'simulation']) {
   assert.deepEqual(migrated[key], v2[key]);
 }

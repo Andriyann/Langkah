@@ -1,3 +1,4 @@
+import { emptyLoans, sampleLoans } from './loan-model.js';
 import { addDays, addMonths, dayCount, isDate, today, weekStart } from './dates.js';
 import { initialFinance, sampleFinance, validateFinance, summarizeFinance, MAIN_GOAL_ID } from './finance-model.js';
 
@@ -43,12 +44,13 @@ function initialV2() {
 }
 
 export function initialState() {
-  return { ...initialCore(), version: 3, finance: initialFinance() };
+  return { ...initialCore(), version: 4, finance: initialFinance() };
 }
 
-export function sampleData(date = today()) {
+export function sampleData(date = today(), includeLoans = false) {
   const state = initialState();
   state.finance = sampleFinance(date);
+  if (includeLoans) sampleLoans(state.finance, date, addMonths(date, 1));
   state.steps = [
     ['Catat satu pengeluaran', 0, 0, 2, [0, 1, 2, 4, 8, 11, 17, 22]],
     ['Kirim satu penawaran proyek', 1, 0, 15, [1, 3, 7, 13]],
@@ -158,12 +160,18 @@ function migrateV2(data) {
 }
 
 export function readBackup(data) {
-  if (![1, 2, 3].includes(data?.version)) throw new Error('Versi cadangan tidak didukung.');
+  if (![1, 2, 3, 4].includes(data?.version)) throw new Error('Versi cadangan tidak didukung.');
   const input = data.version === 1 ? migrateV1(data) : data;
   validateCore(input);
-  const state = input.version === 2 ? migrateV2(input) : input;
+  const previous = input.version === 2 ? migrateV2(input) : input;
+  if (previous.version === 3 && (!previous.finance || ['loans','counterparties','loanClosures']
+    .some(key => Object.hasOwn(previous.finance, key)))) {
+    // Internal v2 conversion starts from the current empty finance factory.
+    if (input.version !== 2) throw new Error('Struktur cadangan versi 3 tidak valid.');
+  }
+  const state = previous.version === 3 ? { ...previous, version: 4, finance: { ...previous.finance, ...emptyLoans() } } : previous;
   if (['opening', 'transactions', 'legacyGoals', 'legacyBalances'].some(key => Object.hasOwn(state, key))) {
-    throw new Error('Cadangan versi 3 berisi data keuangan lama.');
+    throw new Error('Cadangan berisi data keuangan lama.');
   }
   validateFinance(state.finance);
   const archive = state.finance.legacyArchive;

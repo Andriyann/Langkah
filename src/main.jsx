@@ -1,3 +1,4 @@
+import { preserveMigration } from './loan-migration';
 import { InstallApp, PwaUpdate } from './pwa';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -33,7 +34,7 @@ function load() {
     if (raw === null) return { state: initialState() };
     const parsed = JSON.parse(raw);
     const state = readBackup(parsed);
-    return { state, migrate: legacy !== null || parsed.version !== state.version, legacySource: legacy !== null };
+    return { state, raw, v3: parsed.version === 3, migrate: legacy !== null || parsed.version !== state.version, legacySource: legacy !== null };
   } catch {
     return { state: initialState(), warning: 'Data lama tidak dapat dibaca. Pulihkan cadangan jika tersedia.' };
   }
@@ -82,7 +83,7 @@ function Backup({ state, replaceState, close, notify, ask }) {
       message: withSample ? 'Data contoh akan mengganti data Langkah yang tersimpan di browser.'
         : 'Seluruh catatan Langkah di browser ini akan dihapus. Unduh cadangan jika ingin menyimpannya.',
       caption: withSample ? 'Muat contoh' : 'Kosongkan data',
-      data: withSample ? sampleData() : initialState(),
+      data: withSample ? sampleData(today(), true) : initialState(),
       success: withSample ? 'Data contoh dimuat.' : 'Data dikosongkan.'
     });
   }
@@ -117,6 +118,7 @@ function App() {
   const endCelebration = useCallback(() => setCelebration(false), []);
   const closeTip = () => setInteraction(null);
   const [loaded] = useState(load);
+  const migrationPending = useRef(loaded.migrate);
   const [state, setState] = useState(loaded.state);
   const current = useRef(state);
   const [tab, setTab] = useState(0);
@@ -173,8 +175,9 @@ function App() {
   useEffect(() => {
     if (loaded.migrate) {
       try {
+        preserveMigration(localStorage, storageKey, loaded);
         localStorage.setItem(storageKey, JSON.stringify(loaded.state));
-        if (loaded.legacySource) localStorage.removeItem('langkah.v1');
+        migrationPending.current = false;
       } catch { notify('Migrasi data belum tersimpan. Unduh cadangan jika ruang browser penuh.', undefined, () => downloadBackup(loaded.state)); }
     }
     const refresh = event => {
@@ -222,7 +225,11 @@ function App() {
     window.scrollTo(0, 0);
   }
   function commit(next) {
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); }
+    try {
+      if (migrationPending.current) preserveMigration(localStorage, storageKey, loaded);
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      migrationPending.current = false;
+    }
     catch {
       setStorageBlocked(true);
       notify(storageError, undefined, () => downloadBackup(current.current));

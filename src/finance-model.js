@@ -1,3 +1,4 @@
+import { emptyLoans, loanCashIn, validateLoanData } from './loan-model.js';
 import { addDays, addMonths, dayCount, isDate } from './dates.js';
 
 export const MAIN_GOAL_ID = 'main-goal';
@@ -24,7 +25,7 @@ const defaultSubcategories = [
 
 export function initialFinance() {
   return {
-    wallets: [], transactions: [],
+    wallets: [], transactions: [], ...emptyLoans(),
     categories: permanentCategories.map(([id, name, defaultShareBps]) => ({ id, name, role: id, defaultShareBps, archivedOn: '' })),
     subcategories: defaultSubcategories.map(([id, categoryId, name, icon]) => ({ id, categoryId, name, icon, archivedOn: '' })),
     periodRules: [{ effectiveFrom: '0001-01-01', startDay: 1 }],
@@ -218,6 +219,7 @@ const totalFor = (index, key) => {
 };
 
 export function summarizeFinance(finance, date) {
+  const loanIndex = indexById(finance.loans || []);
   const wallets = new Map(finance.wallets.map(item => [item.id, item.openingBalance]));
   const goals = new Map(finance.goals.map(item => [item.id, item.openingBalance]));
   const assets = new Map(finance.assets.map(asset => [asset.id, { capital: asset.openingCapital, later: 0, valuation: latestValuation(asset, date) }]));
@@ -228,7 +230,7 @@ export function summarizeFinance(finance, date) {
   for (const entry of finance.transactions) {
     if (entry.date > date) continue;
     const { type, amount, walletId } = entry;
-    const debit = type !== 'income' && (type !== 'adjustment' || entry.direction === 'decrease');
+    const debit = type === 'loan' ? !loanCashIn(loanIndex.get(entry.loanId), entry) : type !== 'income' && (type !== 'adjustment' || entry.direction === 'decrease');
     add(wallets, walletId, debit ? -amount : amount);
     if (type === 'transfer') add(wallets, entry.toWalletId, amount);
     const periodStart = periodFor(finance.periodRules, entry.date).start;
@@ -236,7 +238,7 @@ export function summarizeFinance(finance, date) {
     const month = totalFor(months, entry.date.slice(0, 7));
     const day = totalFor(period.days, entry.date);
     for (const totals of [period, month, day]) totals.entries++;
-    if (type === 'transfer' || type === 'adjustment') continue;
+    if (type === 'transfer' || type === 'adjustment' || type === 'loan') continue;
 
     const sub = subcategories.get(entry.subcategoryId), category = sub && categories.get(sub.categoryId);
     const main = type === 'allocation' && entry.destination.type === 'goal' && entry.destination.id === MAIN_GOAL_ID;
@@ -305,7 +307,7 @@ const expect = (condition, section) => {
 };
 
 export function validateFinance(finance) {
-  expect(hasOnly(finance, ['wallets', 'transactions', 'categories', 'subcategories', 'periodRules', 'budgets', 'goals', 'assets', 'legacyArchive'])
+  expect(hasOnly(finance, ['wallets', 'transactions', 'categories', 'subcategories', 'periodRules', 'budgets', 'goals', 'assets', 'legacyArchive', 'loans', 'counterparties', 'loanClosures'])
     && (!Object.hasOwn(finance, 'legacyArchive') || hasOnly(finance.legacyArchive, ['goals', 'balances'])), 'struktur');
   expect(unique(finance.wallets, 'id', item => hasOnly(item, walletFields)
     && requiredText(item.name) && WALLET_KINDS.includes(item.kind) && WALLET_COLORS.includes(item.color)
@@ -358,11 +360,18 @@ export function validateFinance(finance) {
     }) && Number.isSafeInteger(item.subcategories.reduce((sum, entry) => sum + entry.amount, 0))), 'anggaran');
   expect(unique(finance.transactions, 'id', item => {
     const { type, amount, subcategoryId } = item;
-    if (!TRANSACTION_TYPES.includes(type) || !positive(amount) || !financeDate(item.date) || !isoTime(item.createdAt)
+    if (!(TRANSACTION_TYPES.includes(type) || type === 'loan') || !positive(amount) || !financeDate(item.date) || !isoTime(item.createdAt)
       || !wallets.has(item.walletId) || !text(item.note) || !Array.isArray(item.tags) || !item.tags.every(requiredText)
       || new Set(item.tags).size !== item.tags.length
       || (subcategoryId !== undefined && !subcategories.has(subcategoryId))) return false;
     const role = categories.get(subcategories.get(subcategoryId)?.categoryId)?.role;
+    if (type === 'loan') return !role && hasOnly(item, [...txFields, 'loanId', 'loanEventId', 'loanRole'])
+      && ['disbursement', 'payment'].includes(item.loanRole);
+    if (['income', 'expense'].includes(type) && item.loanEventId !== undefined) {
+      return hasOnly(item, [...txFields, 'loanId', 'loanEventId', 'loanComponent'])
+        && (type === 'income' ? subcategoryId === 'loan-interest-income' && role === 'income'
+          : subcategoryId === 'loan-interest-cost' && role === 'needs');
+    }
     if (type === 'transfer') return hasOnly(item, [...txFields, 'toWalletId']) && !role
       && wallets.has(item.toWalletId) && item.walletId !== item.toWalletId;
     if (type === 'adjustment') return hasOnly(item, [...txFields, 'direction']) && !role
@@ -372,12 +381,14 @@ export function validateFinance(finance) {
     return hasOnly(item, txFields) && (!role || (type === 'income' ? role === 'income' : role !== 'income'));
   }), 'transaksi');
 
+  const loanIndex = validateLoanData(finance);
+
   // Validate directional sums before any date-filtered read can exceed safe integer precision.
   const credit = new Map(), debit = new Map(), totals = new Map();
   const assetAllocations = new Map(), goalBalances = new Map(finance.goals.map(goal => [goal.id, goal.openingBalance]));
   for (const entry of finance.transactions) {
     const { type, amount, walletId } = entry;
-    const incoming = type === 'income' || (type === 'adjustment' && entry.direction === 'increase');
+    const incoming = type === 'loan' ? loanCashIn(loanIndex.get(entry.loanId), entry) : type === 'income' || (type === 'adjustment' && entry.direction === 'increase');
     add(incoming ? credit : debit, walletId, amount);
     if (type === 'transfer') add(credit, entry.toWalletId, amount);
     if (type === 'income' || type === 'expense' || type === 'allocation') add(totals, type, amount);

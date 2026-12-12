@@ -3,7 +3,7 @@ import { budgetFor, categorizeTransaction, materializeBudget, periodFor, summari
 
 export const walletLabels = { bank: 'Bank', ewallet: 'E-Wallet', cash: 'Tunai', other: 'Lainnya' };
 export const transactionLabels = { income: 'Pemasukan', expense: 'Pengeluaran', transfer: 'Transfer',
-  adjustment: 'Penyesuaian saldo', allocation: 'Alokasi' };
+  adjustment: 'Penyesuaian saldo', allocation: 'Alokasi', loan: 'Utang-piutang' };
 
 export const orderedWallets = wallets => [...wallets].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 export const needsReconciliation = (wallet, date) => !wallet.lastReconciledOn || dayCount(wallet.lastReconciledOn, date) > 14;
