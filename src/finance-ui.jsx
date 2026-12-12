@@ -588,7 +588,7 @@ export function FinanceNavigation({ value, select, record, dueCount = 0 }) {
         tabs[next].focus();
         tabs[next].click();
       }}>
-        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan', 'Utang & Piutang'].map(tab => <button className="button quiet" key={tab}
+        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Utang & Piutang', 'Laporan'].map(tab => <button className="button quiet" key={tab}
           role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3', 'Utang & Piutang': 'HandCoins' }[tab]}/>{tab}{tab === 'Utang & Piutang' && dueCount > 0 &&
           <span className="tag" aria-label={`${dueCount} pinjaman perlu perhatian`}>{dueCount}</span>}</button>)}
       </nav>
