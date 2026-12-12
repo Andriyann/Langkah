@@ -572,8 +572,8 @@ export function FinanceNavigation({ value, select, record }) {
         tabs[next].focus();
         tabs[next].click();
       }}>
-        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan'].map(tab => <button className="button quiet" key={tab}
-          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3' }[tab]}/>{tab}</button>)}
+        {['Ringkasan', 'Dompet', 'Transaksi', 'Budget', 'Tujuan & Aset', 'Laporan', 'Utang & Piutang'].map(tab => <button className="button quiet" key={tab}
+          role="tab" tabIndex={value === tab ? 0 : -1} aria-selected={value === tab} aria-current={value === tab ? 'page' : undefined} onClick={() => select(tab)}><Icon name={{ Ringkasan: 'LayoutDashboard', Dompet: 'Wallet', Transaksi: 'ListOrdered', Budget: 'PieChart', 'Tujuan & Aset': 'Target', Laporan: 'BarChart3', 'Utang & Piutang': 'HandCoins' }[tab]}/>{tab}</button>)}
       </nav>
       <button className="button primary finance-record" onClick={() => record()}><Plus size={17}/>Catat transaksi</button>
     </div>

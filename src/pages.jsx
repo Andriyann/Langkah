@@ -1,3 +1,4 @@
+import { LoanPage } from './loan-ui';
 import { IconBadge } from './icons';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, Flame, Play, Plus, Search, Sparkles } from 'lucide-react';
@@ -286,6 +287,7 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
       workspace={financeWorkspace} record={recordTransaction} initialView={transactionView}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage, goalFlash }} mainPlan={goal} workspace={financeWorkspace}/>}
+    {tab === 'Utang & Piutang' && <LoanPage finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>}
     {tab === 'Laporan' && <ReportPage {...{ state, financial, date, downloadCsv, exportBackup }}/>}
   </div>;
 }

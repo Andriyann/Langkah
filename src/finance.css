@@ -379,3 +379,7 @@ dialog.mobile-sheet .transaction-amount input[name="amount"] { font-size: 40px; 
 }
 .transaction-wallet-copy { min-width: 0; }
 .transaction-wallet-copy small { margin-top: 2px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.loan-stones { list-style: none; margin: 0; }
+.loan-stones [data-complete=true] { background: var(--lime); color: var(--lime-text); }
+.loan-status { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.loan-status .icon-badge { width: 23px; height: 23px; }
