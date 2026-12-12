@@ -33,6 +33,11 @@ const categories = {
     'Jika tugas selalu tertunda, coba jadwalkan versi yang lebih pendek.',
     'Saat jadwal penuh, pilih satu hal yang boleh dipindahkan ke hari lain.'
   ],
+  loan: [
+    'Kalau jatuh tempo terasa berat, pilih satu hal yang bisa dilakukan hari ini: cek sisa, bayar, atau hubungi orangnya.',
+    'Mencatat satu pembayaran sudah cukup untuk melihat kemajuanmu.',
+    'Saat perlu waktu tambahan, jadwal baru yang jelas bisa membantu kedua pihak.'
+  ],
   finance: [
     'Catat satu transaksi hari ini selagi kamu masih ingat rinciannya.',
     'Tandai pengeluaran berulang agar lebih mudah ditemukan saat meninjau bulan ini.',

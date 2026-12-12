@@ -1,3 +1,4 @@
+import { loanCashIn } from './loan-model.js';
 import { dayCount } from './dates.js';
 import { budgetFor, categorizeTransaction, materializeBudget, periodFor, summarizeFinance } from './finance-model.js';
 
@@ -143,7 +144,8 @@ export function saveTransaction(finance, draft, original, metadata) {
   return { ...next, transactions: replace(next.transactions, entry) };
 }
 
-export function transactionImpact(entry, walletId = '') {
+export function transactionImpact(entry, walletId = '', loan) {
+  if (entry.type === 'loan') return loan ? (loanCashIn(loan, entry) ? entry.amount : -entry.amount) : 0;
   if (entry.type === 'transfer') return !walletId ? 0 : entry.toWalletId === walletId ? entry.amount : -entry.amount;
   return entry.type === 'income' || (entry.type === 'adjustment' && entry.direction === 'increase')
     ? entry.amount : -entry.amount;
@@ -153,7 +155,7 @@ export function filteredTransactions(rows, filters, period) {
   const term = filters.search.toLocaleLowerCase('id-ID').trim();
   return rows.filter(tx => (!term || tx.note.toLocaleLowerCase('id-ID').includes(term))
     && (!filters.wallet || tx.walletId === filters.wallet || tx.toWalletId === filters.wallet)
-    && (!filters.type || tx.type === filters.type)
+    && (!filters.type || (filters.type === 'loan' ? Boolean(tx.loanId) : tx.type === filters.type))
     && (!filters.subcategory || tx.subcategoryId === filters.subcategory)
     && (!filters.tag || tx.tags.includes(filters.tag))
     && (filters.time !== 'current' || (tx.date >= period.start && tx.date < period.end))

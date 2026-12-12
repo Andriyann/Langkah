@@ -422,9 +422,10 @@ export function openTransactionEditor(workspace, state, date, lastWalletId, orig
   });
 }
 
-function TransactionDetail({ entry, indexes, profile, finance, edit, remove }) {
+function TransactionDetail({ entry, indexes, profile, finance, edit, remove, viewLoan }) {
   const { wallets, subcategories } = indexes;
-  const amount = transactionImpact(entry);
+  const loan = finance.loans.find(item => item.id === entry.loanId);
+  const amount = transactionImpact(entry, entry.walletId, loan);
   const destination = destinationName(finance, entry.destination, profile);
   return <div className="finance-detail">
     <div><h2>{entry.note || transactionLabels[entry.type]}</h2><small>{transactionLabels[entry.type]}</small></div>
@@ -439,17 +440,19 @@ function TransactionDetail({ entry, indexes, profile, finance, edit, remove }) {
       {destination && <div><dt>Alokasi ke</dt><dd>{destination}</dd></div>}
       {entry.tags.length > 0 && <div><dt>Tag</dt><dd>{entry.tags.join(', ')}</dd></div>}
     </dl>
-    <div className="record-actions"><EditButton label="Ubah" onClick={() => edit(entry)}/>
-      <DeleteButton label="Hapus transaksi" onClick={() => remove(entry)}/></div>
+    {loan ? <button className="button quiet" onClick={() => viewLoan(loan.id)}>Lihat pinjaman</button>
+      : <div className="record-actions"><EditButton label="Ubah" onClick={() => edit(entry)}/>
+        <DeleteButton label="Hapus transaksi" onClick={() => remove(entry)}/></div>}
   </div>;
 }
 
 const initialFilters = { search: '', time: 'all', wallet: '', type: '', subcategory: '', tag: '', from: '', to: '' };
 
-export function TransactionsPage({ finance, profile, financial, workspace, record, initialView }) {
+export function TransactionsPage({ finance, profile, financial, workspace, record, initialView, viewLoan }) {
   const mobile = useMobile();
   const [filters, setFilters] = useState(() => initialView?.date
     ? { ...initialFilters, time: 'custom', from: initialView.date, to: initialView.date } : initialFilters);
+  const loans = useMemo(() => new Map(finance.loans.map(item => [item.id,item])), [finance.loans]);
   const [selected, setSelected] = useState(initialView?.entryId || '');
   const [limit, setLimit] = useState(50);
   const [showFilters, setShowFilters] = useState(Boolean(initialView?.date));
@@ -469,7 +472,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
       if (!days.has(entry.date)) days.set(entry.date, { date: entry.date, rows: [], total: 0n });
       const day = days.get(entry.date);
       if (index < limit) day.rows.push(entry);
-      day.total += BigInt(transactionImpact(entry, filters.wallet));
+      day.total += BigInt(transactionImpact(entry, filters.wallet, loans.get(entry.loanId)));
     }
     return [...days.values()].filter(day => day.rows.length);
   }, [filtered, filters.wallet, limit]);
@@ -479,11 +482,11 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
     setFilters(previous => ({ ...previous, [key]: event.target.value }));
     setLimit(50);
   }});
-  const detailProps = { indexes, profile, finance, edit: record, remove: item => workspace.removeTransaction(item.id) };
+  const detailProps = { indexes, profile, finance, viewLoan, edit: record, remove: item => workspace.removeTransaction(item.id) };
   function choose(item) {
     setSelected(item.id);
     if (mobile) workspace.detail('Detail transaksi', dismiss => <TransactionDetail entry={item} {...detailProps}
-      edit={row => dismiss(() => record(row))} remove={row => dismiss(() => workspace.removeTransaction(row.id))}/>);
+      viewLoan={id => dismiss(() => viewLoan(id))} edit={row => dismiss(() => record(row))} remove={row => dismiss(() => workspace.removeTransaction(row.id))}/>);
   }
   useEffect(() => {
     if (shownInitialDetail.current) return;
@@ -499,7 +502,7 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
     <div className="finance-filters" data-expanded={showFilters}>
       <Select label="Waktu" options={[[ 'all', 'Semua waktu' ], [ 'current', 'Periode ini' ], [ 'custom', 'Rentang tanggal' ]]} {...filter('time')}/>
       <Select label="Dompet" options={[[ '', 'Semua dompet' ], ...options(orderedWallets(finance.wallets), walletOption)]} {...filter('wallet')}/>
-      <Select label="Jenis" options={[[ '', 'Semua jenis' ], ...TRANSACTION_TYPES.map(item => [item, transactionLabels[item]])]} {...filter('type')}/>
+      <Select label="Jenis" options={[[ '', 'Semua jenis' ], ...[...TRANSACTION_TYPES, 'loan'].map(item => [item, transactionLabels[item]])]} {...filter('type')}/>
       <Select label="Subkategori" options={[[ '', 'Semua subkategori' ], ...options(finance.subcategories)]} {...filter('subcategory')}/>
       <Select label="Tag" options={[[ '', 'Semua tag' ], ...tags]} {...filter('tag')}/>
       {filters.time === 'custom' && <>
@@ -515,10 +518,10 @@ export function TransactionsPage({ finance, profile, financial, workspace, recor
           <div className="card-heading"><h2>{formatDate(group.date, shortDate)}</h2>
             <strong aria-label="Total bersih harian" data-positive={group.total > 0n}>{group.total > 0n ? '+' : ''}{money(group.total)}</strong></div>
           <ul className="finance-rows">{group.rows.map(item => {
-            const amount = transactionImpact(item, filters.wallet);
+            const amount = transactionImpact(item, filters.wallet, loans.get(item.loanId));
             const destination = item.toWalletId ? ` → ${labelFor(indexes.wallets, item.toWalletId)}` : '';
             return <li key={item.id}><button className="finance-row" aria-pressed={!mobile && item.id === entry?.id} onClick={() => choose(item)}>
-              <IconBadge name={transactionIcon[item.type]} tone={transactionTone[item.type]}/>
+              <IconBadge name={transactionIcon[item.loanId ? 'loan' : item.type]} tone={transactionTone[item.loanId ? 'loan' : item.type]}/>
               <span><strong>{item.note || transactionLabels[item.type]}</strong>
                 <small>{labelFor(indexes.wallets, item.walletId)}{destination}{item.subcategoryId && ` · ${labelFor(indexes.subcategories, item.subcategoryId)}`}</small></span>
               <strong className="finance-row-amount" data-positive={amount > 0}>{amount > 0 ? '+' : amount < 0 ? '−' : ''}{money(item.amount)}</strong>

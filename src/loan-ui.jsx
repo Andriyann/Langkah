@@ -1,6 +1,6 @@
 import { paymentPlan } from './loan-payment';
 import { downloadLoanCalendar, LoanCollection, openLoanPayment } from './loan-payment-ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IconBadge } from './icons';
 import { addDays, addMonths, formatDate, money, uid } from './model';
 import { loanSchedule } from './loan-schedule';
@@ -146,14 +146,17 @@ function LoanDetail({ record, finance, date, financial, workspace }) {
   </div>;
 }
 
-export function LoanPage({ finance, date, financial, workspace }) {
+export function LoanPage({ finance, date, financial, workspace, initialLoanId }) {
   const mobile = useMobile();
-  const [view, setView] = useState('debt');
+  const [view, setView] = useState(() => {
+    const loan = finance.loans.find(item => item.id === initialLoanId);
+    return loan ? (paymentPlan(finance,loan,date).remaining ? loan.direction : 'closed') : 'debt';
+  });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [personId, setPersonId] = useState('');
   const [order, setOrder] = useState('due');
-  const [selection, select] = useState('');
+  const [selection, select] = useState(initialLoanId || '');
   const people = new Map(finance.counterparties.map(item => [item.id,item.name]));
   const records = finance.loans.filter(loan => loan.startedOn <= date).map(loan => {
     const plan = paymentPlan(finance,loan,date);
@@ -163,7 +166,7 @@ export function LoanPage({ finance, date, financial, workspace }) {
   const total = direction => records.filter(item => item.loan.direction === direction).reduce((sum,item) => sum + item.remaining, 0);
   const debts = total('debt'), receivables = total('receivable');
   const upcoming = records.filter(item => item.remaining).sort((a,b) => a.due.localeCompare(b.due))[0];
-  const visible = records.filter(item => !item.loan.archivedOn && (view === 'closed' ? !item.remaining : item.remaining && item.loan.direction === view)
+  const visible = records.filter(item => (!item.loan.archivedOn || item.loan.id === selection) && (view === 'closed' ? !item.remaining : item.remaining && item.loan.direction === view)
     && (!personId || personId === item.loan.counterpartyId)
     && (!filter || (filter === 'late' ? item.due < date : item.due >= date && item.due <= addDays(date,7)))
     && (item.loan.title + ' ' + item.person).toLocaleLowerCase('id-ID').includes(search.trim().toLocaleLowerCase('id-ID')))
@@ -175,6 +178,10 @@ export function LoanPage({ finance, date, financial, workspace }) {
     select(item.loan.id);
     if (mobile) workspace.detail('Detail pinjaman', <LoanDetail record={item} {...{ finance,date,financial,workspace }}/>);
   }
+  useEffect(() => {
+    const item = records.find(row => row.loan.id === initialLoanId);
+    if (mobile && item) show(item);
+  }, [initialLoanId]);
   return <div className="page-stack">
     <Card className="feature-card"><div className="card-heading"><h2>Posisi utang-piutang</h2>
       <button className="button primary" onClick={() => add(view === 'receivable' ? view : 'debt')}>Catat pinjaman</button></div>

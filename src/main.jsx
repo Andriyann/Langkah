@@ -1,3 +1,4 @@
+import { dueLoans } from './loan-payment-ui';
 import { preserveMigration } from './loan-migration';
 import { InstallApp, PwaUpdate } from './pwa';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -461,7 +462,7 @@ function App() {
     const special = !another && surprise.current;
     surprise.current = false;
     const seenTips = { ...latest.seenTips, ...prefsRef.current.seenTips };
-    const tip = chooseTip({ seen: seenTips, date, hour: new Date().getHours(), streak, financial, surprise: special });
+    const tip = chooseTip({ seen: seenTips, date, hour: new Date().getHours(), streak, financial, loanDue: dueLoans(current.current.finance,date).length > 0, surprise: special });
     if (tip) setPrefs({ seenTips: { ...seenTips, [tip.id]: date } });
     setInteraction({ anchor, tip });
   }

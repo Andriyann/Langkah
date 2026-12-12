@@ -8,8 +8,8 @@ export function Icon({ name, size = 20 }) {
 export function IconBadge({ name, tone = 'neutral', size = 20 }) {
   return <span className="icon-badge" data-tone={tone}><Icon name={name} size={size}/></span>;
 }
-export const transactionIcon = { income: 'ArrowDownLeft', expense: 'ArrowUpRight', transfer: 'ArrowLeftRight', adjustment: 'Scale', allocation: 'Sprout' };
-export const transactionTone = { income: 'income', expense: 'expense', transfer: 'info', adjustment: 'warning', allocation: 'saving' };
+export const transactionIcon = { income: 'ArrowDownLeft', expense: 'ArrowUpRight', transfer: 'ArrowLeftRight', adjustment: 'Scale', allocation: 'Sprout', loan: 'HandCoins' };
+export const transactionTone = { income: 'income', expense: 'expense', transfer: 'info', adjustment: 'warning', allocation: 'saving', loan: 'asset' };
 export function BudgetStatus({ budgeted, spent }) {
   const [label, name, tone] = !budgeted ? ['Belum diatur', 'CircleDashed', 'neutral']
     : spent > budgeted ? ['Lewat', 'XCircle', 'expense']

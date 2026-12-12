@@ -269,7 +269,9 @@ export function StepsPage({ state, date, counts, edit, toggle, remove, startFocu
 }
 
 export function FinancePage({ state, financial, date, goal, financeWorkspace, recordTransaction,
-  recordAllocation, goPage, goalFlash, financeTab: tab, setFinanceTab: setTab, downloadCsv, exportBackup }) {
+  recordAllocation, goPage, goalFlash, financeTab: tab, setFinanceTab: setTab, downloadCsv, exportBackup, prefs, setPrefs }) {
+  const [loanView, setLoanView] = useState('');
+  const viewLoan = id => { setLoanView(id || ''); setTab('Utang & Piutang'); };
   const [transactionView, setTransactionView] = useState(null);
   function menu(next) {
     if (next === 'Transaksi' && tab !== next) setTransactionView(null);
@@ -282,14 +284,14 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
   return <div className="page-stack finance-workspace">
     <Heading title="Keuangan" icon="CircleDollarSign"/>
     <FinanceNavigation value={tab} select={menu} record={recordTransaction} dueCount={dueLoans(state.finance,date).length}/>
-    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions }}
+    {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions, viewLoan }}
       viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewWallets={() => setTab('Dompet')} viewBudget={() => setTab('Budget')}/>}
     {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
-      workspace={financeWorkspace} record={recordTransaction} initialView={transactionView}/>}
-    {tab === 'Budget' && <BudgetPage {...{ state, financial, date }} workspace={financeWorkspace}/>}
+      workspace={financeWorkspace} record={recordTransaction} initialView={transactionView} viewLoan={viewLoan}/>}
+    {tab === 'Budget' && <BudgetPage {...{ state, financial, date, prefs, setPrefs }} workspace={financeWorkspace}/>}
     {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage, goalFlash }} mainPlan={goal} workspace={financeWorkspace}/>}
-    {tab === 'Utang & Piutang' && <LoanPage finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>}
+    {tab === 'Utang & Piutang' && <LoanPage initialLoanId={loanView} finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>}
     {tab === 'Laporan' && <ReportPage {...{ state, financial, date, downloadCsv, exportBackup }}/>}
   </div>;
 }

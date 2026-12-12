@@ -1,3 +1,4 @@
+import { loanCashIn } from './loan-model.js';
 import { addDays, dayCount } from './dates.js';
 import { MAIN_GOAL_ID, shiftPeriod, savingsRate, summarizeBudget } from './finance-model.js';
 import { transactionLabels } from './finance-actions.js';
@@ -78,12 +79,17 @@ export function transactionsCsv(state, period, asOf) {
   const subcategories = new Map(finance.subcategories.map(item => [item.id, item.name]));
   const goals = new Map(finance.goals.map(item => [item.id, item.id === MAIN_GOAL_ID ? state.profile.name : item.name]));
   const assets = new Map(finance.assets.map(item => [item.id, item.name]));
+  const loans = new Map((finance.loans || []).map(item => [item.id,item]));
   const columns = ['Tanggal', 'Jenis', 'Nominal (Rp)', 'Dompet', 'Dompet Tujuan', 'Subkategori', 'Target Alokasi', 'Arah Penyesuaian', 'Tag', 'Catatan'];
   const rows = finance.transactions.filter(item => item.date >= period.start && item.date < period.end && item.date <= asOf)
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const body = rows.map(item => {
     const destination = item.destination?.type === 'goal' ? goals.get(item.destination.id) : assets.get(item.destination?.id);
-    return [csvString(item.date), csvString(transactionLabels[item.type]), item.amount, ...[
+    const loan = loans.get(item.loanId);
+    const label = item.type === 'loan' && loan
+      ? (item.loanRole === 'payment' ? 'Pembayaran pokok' : 'Pencairan pokok') + (loanCashIn(loan,item) ? ' · Masuk' : ' · Keluar')
+      : transactionLabels[item.type];
+    return [csvString(item.date), csvString(label), item.amount, ...[
       wallets.get(item.walletId), wallets.get(item.toWalletId), subcategories.get(item.subcategoryId), destination,
       item.direction === 'increase' ? 'Tambah' : item.direction === 'decrease' ? 'Kurangi' : '',
       item.tags.join(' | '), item.note

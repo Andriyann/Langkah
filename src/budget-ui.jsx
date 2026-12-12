@@ -1,3 +1,4 @@
+import { loanPeriodReport } from './loan-report';
 import { IconBadge } from './icons';
 import { BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
@@ -180,7 +181,7 @@ function CategoryDetail({ category, summary, workspace, ...props }) {
   </>;
 }
 
-export function BudgetPage({ state, financial, date, workspace }) {
+export function BudgetPage({ state, financial, date, workspace, prefs, setPrefs }) {
   const { finance } = state;
   const mobile = useMobile();
   const [anchor, setAnchor] = useState('');
@@ -190,6 +191,9 @@ export function BudgetPage({ state, financial, date, workspace }) {
   const plan = useMemo(() => budgetFor(finance, period.start), [finance, period.start]);
   const summary = useMemo(() => summarizeBudget(finance, period, date, reading), [finance, period, date, reading]);
   const current = financial.currentPeriod.start === period.start;
+  const loanInfo = finance.loans.length && ! (period.start > date) ? loanPeriodReport(finance,period,date) : null;
+  const daily = current && prefs?.reserveLoanBudget && loanInfo && summary.dailyRemaining !== null
+    ? Math.floor(Math.max(0,summary.spendable - loanInfo.pending) / Math.max(1,summary.daysLeft)) : summary.dailyRemaining;
   const past = period.end <= date;
   const future = period.start > date;
   const canGoBack = period.start > finance.periodRules[0].effectiveFrom;
@@ -220,12 +224,16 @@ export function BudgetPage({ state, financial, date, workspace }) {
         spent: summary.budgeted - summary.budgetRemaining }} title="periode"/>
       <div className="goal-details">
         <div><small>{past ? 'Sisa belanja akhir periode' : 'Budget harian yang tersisa'}</small>
-          <strong>{past ? money(summary.spendable) : `${money(summary.dailyRemaining ?? 0)} / hari`}</strong></div>
+          <strong>{past ? money(summary.spendable) : `${money(daily ?? 0)} / hari`}</strong></div>
         {!past && <div><small>Hari tersisa</small><strong>{summary.daysLeft}{future ? ' sejak periode dimulai' : ''}</strong></div>}
         {summary.unassigned > 0 && <div><small>Belum dibagi ke kategori</small><strong>{money(summary.unassigned)}</strong></div>}
       </div>
       {fromPrior && <small>Rencana periode sebelumnya disalin sebagai titik awal. Simpan untuk menetapkan budget periode ini.</small>}
     </Card>
+    {loanInfo && <Card><p>Cicilan pokok periode ini · {money(loanInfo.debtPrincipal)} (di luar kategori)</p>
+      {current && <label className="setting-row"><span>Sisihkan cicilan pokok belum dibayar dari budget harian · {money(loanInfo.pending)}</span>
+        <input type="checkbox" checked={Boolean(prefs?.reserveLoanBudget)} onChange={event => setPrefs({reserveLoanBudget:event.target.checked})}/>
+      </label>}</Card>}
     {reading?.uncategorizedExpense > 0 && <p className="budget-note">
       Pengeluaran tanpa subkategori sebesar {money(reading.uncategorizedExpense)} belum mengurangi budget kategori.
     </p>}

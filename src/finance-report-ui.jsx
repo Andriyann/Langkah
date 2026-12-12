@@ -1,10 +1,11 @@
+import { loanPosition, loanPeriodReport } from './loan-report';
 import { IconBadge, BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Target } from 'lucide-react';
 import { addDays, addMonths, formatDate, integer, money } from './model';
 import { MAIN_GOAL_ID, periodFor, shiftPeriod, summarizeFinance } from './finance-model';
 import { transactionImpact, transactionLabels } from './finance-actions';
-import { financialHealth, reportFor, transactionsCsv } from './finance-report';
+import { financialHealth, reportFor, reportPeriods, transactionsCsv } from './finance-report';
 import { GoalCompletion } from './finance-motion-ui';
 import { AnimatedNumber, Card, Empty, Metric, Progress } from './ui';
 
@@ -51,7 +52,7 @@ function RecentActivity({ rows, selected, viewTransactions, viewEntry, indexes }
     </div>
     {!rows.length && <Empty variant="report">Belum ada transaksi pada pilihan ini.</Empty>}
     {!!rows.length && <ul className="finance-rows">{rows.map(item => {
-      const amount = transactionImpact(item);
+      const amount = transactionImpact(item, item.walletId, indexes.loans.get(item.loanId));
       const origin = indexes.wallets.get(item.walletId);
       const destination = indexes.wallets.get(item.toWalletId);
       return <li key={item.id}><button className="finance-row cash-recent-row" onClick={() => viewEntry(item)}>
@@ -64,7 +65,7 @@ function RecentActivity({ rows, selected, viewTransactions, viewEntry, indexes }
   </Card>;
 }
 
-export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry, goalFlash, viewWallets }) {
+export function FinanceOverview({ state, date, financial, goal, viewTransactions, viewWealth, viewBudget, viewEntry, goalFlash, viewWallets, viewLoan }) {
   const [selected, setSelected] = useState('');
   const { finance, profile } = state;
   const activity = useMemo(() => {
@@ -77,7 +78,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
     }
     return { counts, rows: list.sort(byLatest) };
   }, [finance.transactions, date]);
-  const indexes = useMemo(() => ({ wallets: new Map(finance.wallets.map(item => [item.id, item.name])) }), [finance.wallets]);
+  const indexes = useMemo(() => ({ wallets: new Map(finance.wallets.map(item => [item.id, item.name])), loans: new Map(finance.loans.map(item => [item.id,item])) }), [finance.wallets, finance.loans]);
   const selectedDate = selected.slice(0, 7) === date.slice(0, 7) ? selected : '';
   const visibleRows = (selectedDate ? activity.rows.filter(item => item.date === selectedDate) : activity.rows).slice(0, 6);
   const archive = finance.legacyArchive;
@@ -123,6 +124,11 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
         {financial.assetValueTotal > 0 && <p className="muted">Total nilai aset {money(financial.assetValueTotal)}.</p>}
       </Card>
     </div>
+    {finance.loans.length > 0 && <Card><div className="card-heading">
+      <h2><IconBadge name="HandCoins" tone="asset"/>Utang &amp; piutang</h2>
+      <button className="button quiet" onClick={() => viewLoan()}>Lihat pinjaman</button></div>
+      <LoanPositionFigures finance={finance} date={date}/>
+    </Card>}
     <div className="two-col report-activity">
       <MonthActivity date={date} counts={activity.counts} selected={selectedDate} select={setSelected}/>
       <RecentActivity rows={visibleRows} selected={selectedDate} {...{ viewTransactions, viewEntry, indexes }}/>
@@ -238,6 +244,33 @@ function HealthCard({ health }) {
   </Card>;
 }
 
+function LoanPositionFigures({ finance, date }) {
+  const {debt,receivable} = loanPosition(finance,date);
+  return <dl className="finance-facts"><div><dt>Sisa utang</dt><dd>{money(debt)}</dd></div>
+    <div><dt>Sisa piutang</dt><dd>{money(receivable)}</dd></div></dl>;
+}
+function LoanReport({ finance, period, cutoff, income }) {
+  const result = loanPeriodReport(finance,period,cutoff);
+  const periods = reportPeriods(finance.periodRules,period);
+  const previous = periods[1] && loanPosition(finance,addDays(periods[1].end,-1));
+  return <Card><h2 className="themed-heading"><IconBadge name="HandCoins" tone="asset"/>Utang &amp; piutang</h2>
+    <dl className="finance-facts">
+      <div><dt>Sisa utang</dt><dd>{money(result.debt)}</dd></div>
+      {previous && <div><dt>Perubahan dari periode lalu</dt><dd>{signedMoney(result.debt - previous.debt)}</dd></div>}
+      <div><dt>Bunga dibayar</dt><dd>{money(result.paidInterest)}</dd></div>
+      <div><dt>Pokok piutang tertagih</dt><dd>{money(result.receivedPrincipal)}</dd></div>
+      <div><dt>Pokok piutang lewat jatuh tempo</dt><dd>{money(result.overdue)}</dd></div>
+      <div><dt>Rasio cicilan pokok terhadap pemasukan (patokan umum)</dt>
+        <dd>{percent(income > 0 ? result.debtPrincipal / income * 100 : null)}</dd></div>
+    </dl>
+    <details><summary>Tren hingga 6 periode</summary><ul>{periods.map(item => {
+      const end = addDays(item.end,-1);
+      const position = loanPosition(finance,end < cutoff ? end : cutoff);
+      return <li key={item.start}>{formatDate(item.start,monthName)} · Utang {money(position.debt)} · Piutang {money(position.receivable)}</li>;
+    })}</ul></details>
+  </Card>;
+}
+
 export function ReportPage({ state, financial, date, downloadCsv, exportBackup }) {
   const [anchor, setAnchor] = useState('');
   const { finance } = state;
@@ -251,6 +284,7 @@ export function ReportPage({ state, financial, date, downloadCsv, exportBackup }
     downloadCsv(transactionsCsv(state, period, cutoff), `transaksi-${period.start}.csv`);
   }
   return <>
+    {finance.loans.length > 0 && <LoanReport {...{ finance,period,cutoff }} income={snapshot.income}/>}
     <Card className="budget-period">
       <div className="budget-period-nav">
         <button className="button quiet icon-button" aria-label="Periode laporan sebelumnya" disabled={period.start <= finance.periodRules[0].effectiveFrom}

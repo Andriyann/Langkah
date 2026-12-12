@@ -1,3 +1,5 @@
+import { loanPrincipalAt } from './loan-model.js';
+import { paymentPlan } from './loan-payment.js';
 import { activity, addDays, dayCount, finances, isDate } from './model.js';
 import { surprises, tips } from './tips.js';
 
@@ -11,6 +13,7 @@ function decode(raw) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return {
     quiet: value.quiet === true,
+    reserveLoanBudget: value.reserveLoanBudget === true,
     installDismissed: value.installDismissed === true,
     vibration: value.vibration === true,
     sound: value.sound === true,
@@ -31,10 +34,10 @@ export function writeUi(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* In-memory settings still apply. */ }
 }
 
-export function chooseTip({ seen, date, hour, streak, financial, surprise = false, random = Math.random }) {
+export function chooseTip({ seen, date, hour, streak, financial, loanDue = false, surprise = false, random = Math.random }) {
   const available = tip => !seen[tip.id] || dayCount(seen[tip.id], date) >= 14;
   const rare = surprise ? surprises.filter(available) : [];
-  const category = hour < 5 ? 'rest' : streak === 0 ? 'habit'
+  const category = hour < 5 ? 'rest' : loanDue ? 'loan' : streak === 0 ? 'habit'
     : financial.income > 0 && financial.rate < 50 ? 'finance'
     : ['productivity', 'mindset', 'habit', 'rest', 'finance'][Number(date.slice(-2)) % 5];
   const general = tips.filter(available);
@@ -76,7 +79,32 @@ export function achievements(state, date, balance, counts = activity(state.steps
     month < date.slice(0, 7) && income > 0 && allocated / income >= .5);
   const milestoneValues = [25_000_000, 50_000_000, 100_000_000, state.profile.target, state.profile.next];
   const milestones = milestoneValues.map((amount, index) => ({ id: `milestone-${index}`, amount, unlocked: balance >= amount }));
+  const debts = (state.finance.loans || []).filter(loan => loan.direction === 'debt' && loan.startedOn <= date);
+  const payments = state.finance.transactions.filter(row => row.type === 'loan' && row.loanRole === 'payment' && row.date <= date);
+  const debtIds = new Set(debts.map(loan => loan.id));
+  const debtPayments = payments.filter(row => debtIds.has(row.loanId))
+    .sort((a,b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  let timely = 0;
+  let bestTimely = 0;
+  const cutoff = row => row.date + row.createdAt + row.id;
+  for (const payment of debtPayments) {
+    const loan = debts.find(item => item.id === payment.loanId);
+    const prior = { ...state.finance, transactions: state.finance.transactions.filter(row => row.loanId === loan.id
+      && cutoff(row) < cutoff(payment)) };
+    const next = paymentPlan(prior,loan,payment.date).next;
+    if (!next) continue;
+    if (payment.date > next.due) timely = 0;
+    else if (payment.amount >= next.principal) bestTimely = Math.max(bestTimely,++timely);
+  }
+  const settled = debts.filter(loan => debtPayments.some(row => row.loanId === loan.id)
+    && !state.finance.loanClosures.some(row => row.loanId === loan.id && row.date <= date)
+    && loanPrincipalAt(state.finance,loan.id,date) === 0);
   const badges = [
+    ...(debts.length ? [
+      { id:'loan-first',kind:'milestone',title:'Lunas pertama',unlocked:settled.length > 0 },
+      { id:'loan-on-time',kind:'steps',title:'3 pembayaran tepat waktu berturut-turut',unlocked:bestTimely >= 3 },
+      { id:'loan-free',kind:'saving',title:'Bebas utang',unlocked:settled.length > 0 && debts.every(loan => loanPrincipalAt(state.finance,loan.id,date) === 0) }
+    ] : []),
     ...[3, 7, 30].map(days => ({ id: `streak-${days}`, kind: 'streak', title: `Streak ${days} hari`, unlocked: bestStreak >= days })),
     ...milestones.map((item, index) => ({ ...item, kind: 'milestone', title: ['Fondasi', 'Momentum awal', 'Setengah jalan', 'Target utama', 'Target lanjutan'][index] })),
     { id: 'saving', kind: 'saving', title: 'Rasio tabungan 50%', unlocked: saving },
