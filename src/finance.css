@@ -387,3 +387,19 @@ dialog.mobile-sheet .transaction-amount input[name="amount"] { font-size: 40px; 
 .loan-strategy-chart { margin: 0; min-width: 0; }
 .loan-strategy-chart svg { display: block; width: 100%; max-height: 240px; }
 .loan-strategy-chart input[type=range] { min-height: 44px; }
+
+.loan-hero-primary { margin-block: 12px 16px; color: var(--hero-muted); }
+.loan-hero-primary strong { display: block; color: var(--hero-text); font-size: clamp(1.9rem, 5vw, 3rem); overflow-wrap: anywhere; }
+.loan-list { min-width: 0; }
+.loan-list-item, .loan-stones [data-complete=true] { animation: loan-appear 220ms ease-out var(--loan-delay, 0ms) both; }
+.loan-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); min-height: 64px; text-align: start; touch-action: pan-y; }
+.loan-row-copy, .loan-row-value { min-width: 0; overflow-wrap: anywhere; }
+.loan-row-value { text-align: end; }
+.loan-monogram { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px 14px 8px 8px;
+  color: var(--icon-color); background: color-mix(in srgb, var(--icon-color) 12%, var(--panel)); font-size: .8rem; font-weight: 750; }
+.loan-quick { margin: 4px 0 10px; min-height: 44px; }
+@keyframes loan-appear { from { opacity: 0; transform: translateY(5px); } }
+.quiet-motion .loan-list-item, .quiet-motion .loan-stones [data-complete=true] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .loan-list-item, .loan-stones [data-complete=true] { animation: none; }
+}

@@ -1,7 +1,8 @@
+import { safeLoanNumber } from './loan-schedule';
 import { LoanStrategy } from './loan-strategy-ui';
 import { paymentPlan } from './loan-payment';
 import { downloadLoanCalendar, LoanCollection, openLoanPayment } from './loan-payment-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconBadge } from './icons';
 import { addDays, addMonths, formatDate, money, uid } from './model';
 import { loanSchedule } from './loan-schedule';
@@ -114,6 +115,43 @@ function createLoan(workspace, finance, date, balances, direction) {
   });
 }
 
+function LoanHistoryChart({ loan, finance, date }) {
+  const changes = new Map([[loan.startedOn,BigInt(loan.openingPrincipal)],[date,date === loan.startedOn ? BigInt(loan.openingPrincipal) : 0n]]);
+  function change(day, delta) { changes.set(day,(changes.get(day) || 0n) + delta); }
+  for (const row of finance.transactions) {
+    if (row.type === 'loan' && row.loanId === loan.id && row.date <= date) change(row.date,
+      BigInt(row.amount) * (row.loanRole === 'disbursement' ? 1n : -1n));
+  }
+  for (const row of finance.loanClosures) {
+    if (row.loanId === loan.id && row.date <= date) change(row.date,-BigInt(row.principal));
+  }
+  const days = [...changes.keys()].sort();
+  const [cursor,setCursor] = useState(days.length - 1);
+  const selected = Math.min(cursor, days.length - 1);
+  if (days.length < 2) return null;
+  let running = 0n;
+  const values = days.map(day => { running += changes.get(day); return safeLoanNumber(running); });
+  const maximum = Math.max(1,...values);
+  const x = index => 12 + index * 296 / (days.length - 1);
+  const y = value => 104 - 92 * value / maximum;
+  return <figure className="loan-strategy-chart">
+    <svg viewBox="0 0 320 116" role="img" aria-label="Grafik riwayat sisa pokok"
+      onPointerMove={event => {
+        if (event.pointerType !== 'mouse') return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        setCursor(Math.max(0,Math.min(days.length - 1,Math.round(((event.clientX - bounds.left) / bounds.width * 320 - 12) / 296 * (days.length - 1)))));
+      }}>
+      <polyline className="chart-base" points={values.map((value,index)=>x(index) + ',' + y(value)).join(' ')}/>
+      <line className="chart-cursor" x1={x(selected)} x2={x(selected)} y1="10" y2="105"/>
+      <circle cx={x(selected)} cy={y(values[selected])} r="4" className="chart-achievement"/>
+    </svg>
+    <label className="field"><span>Telusuri sisa pokok</span><input type="range" min="0" max={days.length - 1} value={selected}
+      onChange={event => setCursor(Number(event.target.value))}/></label>
+    <figcaption>{formatDate(days[selected])} · {money(values[selected])}</figcaption>
+    <details><summary>Daftar angka sisa pokok</summary><ul>{days.map((day,index)=><li key={day}>{formatDate(day)} · {money(values[index])}</li>)}</ul></details>
+  </figure>;
+}
+
 function LoanDetail({ record, finance, date, financial, workspace }) {
   const { loan, remaining, due, status, person } = record;
   const rows = finance.transactions.filter(item => item.loanId === loan.id && item.date <= date);
@@ -121,7 +159,7 @@ function LoanDetail({ record, finance, date, financial, workspace }) {
   const paid = rows.filter(item => item.loanRole === 'payment').reduce((sum, item) => sum + item.amount, 0);
   return <div className="finance-detail"><div className="finance-heading">
     <IconBadge name={status[1]} tone={status[2]}/><div><h2>{loan.title}</h2><small>{person}</small></div>
-  </div><p>{status[0]} · {formatDate(due)}</p><strong className="finance-detail-amount">{money(remaining)}</strong>
+  </div><p>{status[0]} · {formatDate(due)}</p><strong className="finance-detail-amount"><AnimatedNumber value={remaining}/></strong>
     <dl className="finance-facts"><div><dt>Pokok tercatat</dt><dd>{money(principal)}</dd></div>
       <div><dt>Pokok terbayar</dt><dd>{money(paid)}</dd></div></dl>
     {remaining > 0 && <div className="transaction-choices">
@@ -136,12 +174,13 @@ function LoanDetail({ record, finance, date, financial, workspace }) {
     <Progress value={principal - remaining} max={principal} label="Progres pokok"/>
     <ol className="transaction-wallet-rail loan-stones">
       {record.installments.length > 1 ? record.installments.map((row, index) =>
-        <li key={row.due} className="transaction-chip" data-complete={row.principal === 0}
+        <li key={row.due} style={{'--loan-delay': Math.min(index,5) * 45 + 'ms'}} className="transaction-chip" data-complete={row.principal === 0}
           aria-current={record.next?.due === row.due ? 'step' : undefined}>
           {row.principal === 0 ? '✓ ' : ''}Cicilan {index + 1} · {formatDate(row.due, {day:'numeric',month:'short'})}
         </li>) : [25,50,75,100].map(percent =>
       <li className="transaction-chip" data-complete={principal > 0 && BigInt(principal - remaining) * 100n >= BigInt(principal) * BigInt(percent)}
         key={percent}>{percent}%</li>)}</ol>
+    <LoanHistoryChart key={loan.id} {...{ loan,finance,date }}/>
     {!!rows.length && <><h3>Riwayat</h3><ul>{rows.map(item => <li key={item.id}>{formatDate(item.date)} · {item.note || 'Gerakan pokok'} · {money(item.amount)}</li>)}</ul></>}
     {loan.note && <p className="muted">{loan.note}</p>}
   </div>;
@@ -157,6 +196,8 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId, p
   const [filter, setFilter] = useState('');
   const [personId, setPersonId] = useState('');
   const [order, setOrder] = useState(priority ? 'priority' : 'due');
+  const swipe = useRef(null);
+  const [dismissWelcome, setDismissWelcome] = useState(false);
   const [selection, select] = useState(initialLoanId || '');
   const people = new Map(finance.counterparties.map(item => [item.id,item.name]));
   const records = finance.loans.filter(loan => loan.startedOn <= date).map(loan => {
@@ -188,9 +229,11 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId, p
     if (mobile && item) show(item);
   }, [initialLoanId]);
   return <div className="page-stack">
-    <Card className="feature-card"><div className="card-heading"><h2>Posisi utang-piutang</h2>
+    <Card className="feature-card loan-hero"><div className="card-heading"><h2>Posisi utang-piutang</h2>
       <button className="button primary" onClick={() => add(view === 'receivable' ? view : 'debt')}>Catat pinjaman</button></div>
-      <dl className="finance-facts">
+      <p className="loan-hero-primary">{view === 'closed' ? 'Posisi bersih' : view === 'receivable' ? 'Sisa piutang' : 'Sisa utang'}
+        <strong><AnimatedNumber value={view === 'closed' ? receivables - debts : view === 'receivable' ? receivables : debts}/></strong>
+      </p><dl className="finance-facts">
         <div><dt>Total utang</dt><dd><AnimatedNumber value={debts}/></dd></div>
         <div><dt>Total piutang</dt><dd><AnimatedNumber value={receivables}/></dd></div>
         <div><dt>Posisi bersih</dt><dd><AnimatedNumber value={receivables - debts}/></dd></div>
@@ -216,17 +259,39 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId, p
       setPriority(value); setOrder('priority');
     }}/>}
     <div className="two-col">
-      <Card>{visible.length ? <ul className="finance-rows">{visible.map(item => <li key={item.loan.id}>
-        <button className="finance-row" type="button" aria-pressed={!mobile && detail?.loan.id === item.loan.id} onClick={() => show(item)}>
-          <IconBadge name={item.loan.direction === 'debt' ? 'HandCoins' : 'Handshake'} tone={item.loan.direction === 'debt' ? 'neutral' : 'asset'}/>
-          <span><strong>{item.loan.title}</strong><small>{item.person} · {formatDate(item.due)}</small></span>
-          <span><strong>{money(item.remaining)}</strong><small className="loan-status"><IconBadge name={item.status[1]} tone={item.status[2]} size={16}/>{item.status[0]}</small></span>
-        </button></li>)}</ul> : <><Empty variant="goal">{search || filter || personId ? 'Tidak ada hasil untuk pilihan ini.'
+      <Card className="loan-list">{visible.length ? <ul className="finance-rows">{visible.map((item,index) => <li key={item.loan.id}
+        className="loan-list-item" style={{'--loan-delay':Math.min(index,5) * 40 + 'ms'}}>
+        <button className="finance-row loan-row" type="button" aria-pressed={!mobile && detail?.loan.id === item.loan.id} onClick={() => show(item)}
+          onTouchStart={event => { swipe.current = { x:event.touches[0].clientX, y:event.touches[0].clientY }; }}
+          onTouchCancel={() => { swipe.current = null; }}
+          onTouchEnd={event => {
+            const start = swipe.current;
+            swipe.current = null;
+            const touch = event.changedTouches[0];
+            if (!mobile || !start || !touch || !item.remaining || item.loan.archivedOn) return;
+            if (start.x - touch.clientX > 65 && Math.abs(start.y - touch.clientY) < 32) {
+              openLoanPayment(workspace,item,finance,financial.wallets,date);
+            }
+          }}>
+          <span className="loan-monogram" data-tone={item.loan.direction === 'debt' ? 'warning' : 'asset'} aria-hidden="true">
+            {item.person.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('id-ID')}
+          </span>
+          <span className="loan-row-copy"><strong>{item.loan.title}</strong><small>{item.person} · {formatDate(item.due)}</small></span>
+          <span className="loan-row-value"><strong>{money(item.remaining)}</strong>
+            <small className="loan-status"><IconBadge name={item.status[1]} tone={item.status[2]} size={16}/>{item.status[0]}</small></span>
+        </button>
+        {item.remaining > 0 && !item.loan.archivedOn && <button type="button" className="button quiet loan-quick"
+          aria-label={(item.loan.direction === 'debt' ? 'Catat pembayaran ' : 'Catat penerimaan ') + item.loan.title}
+          onClick={() => openLoanPayment(workspace,item,finance,financial.wallets,date)}>
+          {item.loan.direction === 'debt' ? 'Catat pembayaran' : 'Catat penerimaan'}
+        </button>}
+      </li>)}</ul> : <><Empty variant={view === 'closed' ? 'settled' : view}>{search || filter || personId ? 'Tidak ada hasil untuk pilihan ini.'
         : view === 'debt' ? 'Tidak ada utang. Mantap.' : view === 'receivable' ? 'Belum ada piutang yang dicatat.'
           : 'Pinjaman yang selesai akan tampil di sini.'}</Empty>
-        {!records.length && <div className="transaction-choices">
+        {!records.length && !dismissWelcome && <div className="transaction-choices">
           <button className="transaction-chip" onClick={() => add('debt')}>Aku punya utang</button>
           <button className="transaction-chip" onClick={() => add('receivable')}>Ada yang berutang padaku</button>
+          <button className="transaction-chip" onClick={() => setDismissWelcome(true)}>Lewati</button>
         </div>}</>}</Card>
       {!mobile && detail && <Card><LoanDetail record={detail} {...{ finance,date,financial,workspace }}/></Card>}
     </div>

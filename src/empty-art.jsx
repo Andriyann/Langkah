@@ -3,6 +3,9 @@ const outlines = {
   transaction: 'M15 29h44m-8-7 8 7-8 7M63 49H19m8-7-8 7 8 7',
   budget: 'M20 55V40h9v15m8 0V30h9v25m8 0V20h9v35',
   goal: 'M40 22a17 17 0 1 0 0 34 17 17 0 1 0 0-34m0 9a8 8 0 1 0 0 16 8 8 0 1 0 0-16',
+  debt: 'M15 56h15v-8h14v-8h14v-8h9 M16 60h48',
+  receivable: 'M18 44h38m-9-9 9 9-9 9 M18 54h18',
+  settled: 'M28 43l8 8 17-19 M40 23a19 19 0 1 0 0 38 19 19 0 1 0 0-38',
   report: 'M20 18v39h44M28 46l11-12 10 5 12-17'
 };
 export function EmptyArt({ variant = 'wallet' }) {
