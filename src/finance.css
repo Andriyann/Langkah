@@ -364,3 +364,18 @@ dialog.mobile-sheet input[name=amount] { font-size: var(--text-base); }
 .transaction-amount .transaction-choices { margin-top: 8px; }
 dialog.mobile-sheet .transaction-amount input[name="amount"] { font-size: 40px; padding-inline-start: 44px; }
 .transaction-wallet-rail small { display: block; color: inherit; }
+.transaction-category-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.transaction-category-draft { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--soft); }
+.transaction-wallet-rail .transaction-wallet-option {
+  text-align: start; justify-content: flex-start; padding: 8px 12px;
+  background: var(--soft); color: var(--text); border-color: var(--border-control);
+}
+.transaction-wallet-rail .transaction-wallet-option[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring); border-color: var(--focus-ring);
+}
+.transaction-wallet-option .wallet-brand {
+  flex: 0 0 36px; width: 36px; height: 36px; padding: 0;
+  white-space: nowrap; font-size: .68rem; color: #143628;
+}
+.transaction-wallet-copy { min-width: 0; }
+.transaction-wallet-copy small { margin-top: 2px; color: var(--muted); font-variant-numeric: tabular-nums; }

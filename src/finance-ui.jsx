@@ -3,7 +3,7 @@ import { Icon, IconBadge, transactionIcon, transactionTone } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
 import { addDays, formatDate, integer, isDate, money, uid } from './model';
-import { MAIN_GOAL_ID, summarizeFinance, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
+import { CATEGORY_ICONS, MAIN_GOAL_ID, summarizeFinance, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
 import {
   deleteWallet, filteredTransactions, linkedDestination, moveWalletHistory, moveWalletOrder, needsReconciliation,
   orderedWallets, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact,
@@ -241,6 +241,7 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
   const [amount, setAmount] = useState(original?.amount || 0);
   const [amountVersion, resetAmount] = useState(0);
   const [search, setSearch] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
   const [direction, setDirection] = useState(original?.direction || 'increase');
   const [toWallet, setToWallet] = useState(original?.toWalletId || '');
   const [customDate, setCustomDate] = useState(false);
@@ -265,7 +266,7 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
     const role = categories.get(item.categoryId);
     return type === 'income' ? role === 'income' : type === 'allocation' ? role === 'savings' : role !== 'income';
   });
-  const selected = subcategories.find(item => item.id === subcategoryId);
+  const selected = addingCategory ? undefined : subcategories.find(item => item.id === subcategoryId);
   const link = isDate(entryDate) && selected ? linkedDestination(finance, selected.id, entryDate) : undefined;
   const unchangedExpense = original?.type === 'expense' && original.date === entryDate && original.subcategoryId === selected?.id;
   const activeDestination = type === 'allocation' ? decodeDestination(destination)
@@ -284,8 +285,10 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
     }
   }
   function chooseType(next) {
+    if (next === type) return;
     setType(next);
     setSubcategory('');
+    setAddingCategory(false);
   }
   return <div className="transaction-editor">
     <input type="hidden" name="type" value={type}/>
@@ -307,22 +310,37 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
       options={[[ 'increase', 'Tambah saldo' ], [ 'decrease', 'Kurangi saldo' ]]} value={direction} onChange={event => setDirection(event.target.value)}/>}
     {isCategorized && <div className="transaction-section">
       <input type="hidden" name="subcategoryId" value={selected?.id || ''}/>
+      <div className="transaction-category-heading"><strong>Subkategori</strong>
+        <button type="button" className="button quiet" aria-expanded={addingCategory} onClick={() => setAddingCategory(!addingCategory)}>
+          {addingCategory ? 'Batal buat' : '+ Buat subkategori'}
+        </button>
+      </div>
+      {addingCategory ? <div className="transaction-category-draft">
+        <Field label="Nama subkategori baru" name="newCategoryName" defaultValue={search.trim()} maxLength={80} required/>
+        <Select label="Kategori induk" name="newCategoryParent" required options={finance.categories
+          .filter(item => type === 'income' ? item.role === 'income' : type === 'allocation' ? item.role === 'savings' : item.role !== 'income')
+          .map(item => [item.id, item.name])}/>
+        <Select label="Ikon subkategori" name="newCategoryIcon" defaultValue="other"
+          options={CATEGORY_ICONS.map((key, index) => [key, categoryEmoji[key] + ' ' + ['Dompet','Belanja','Rumah','Kesehatan','Belajar','Kopi','Hadiah','Transportasi','Target','Tabungan','Pemasukan','Lainnya'][index]])}/>
+        <small>Subkategori baru disimpan bersama transaksi ini.</small>
+      </div> : <>
       <Field label="Cari subkategori" type="search" value={search} onChange={event => setSearch(event.target.value)}/>
       <div className="transaction-choices" role="group" aria-label="Subkategori">
         {subcategories.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase())).map(item => <button type="button" key={item.id} className="transaction-chip"
           aria-pressed={selected?.id === item.id} onClick={() => chooseSubcategory(selected?.id === item.id ? '' : item.id)}>
           <span aria-hidden="true">{categoryEmoji[item.icon] || '📌'}</span><span>{item.name}</span>
         </button>)}
-      </div>
+      </div></>}
     </div>}
     {(type === 'transfer' ? [['Dompet asal', 'walletId', walletId, setWallet], ['Dompet tujuan', 'toWalletId', toWallet, setToWallet]]
       : [['Dompet', 'walletId', walletId, setWallet]]).map(([label, key, value, update], index) => <div className="transaction-section" key={key}>
       {index === 1 && <button type="button" className="button quiet" disabled={!walletId || !toWallet} onClick={() => { setWallet(toWallet); setToWallet(walletId); }}>⇄ Tukar dompet</button>}
+      <strong>{label}</strong>
       <input type="hidden" name={key} value={value}/>
       <div className="transaction-wallet-rail" role="group" aria-label={label}>
-        {wallets.map(wallet => <button type="button" key={wallet.id} className="transaction-chip" aria-pressed={value === wallet.id}
+        {wallets.map(wallet => <button type="button" key={wallet.id} className="transaction-chip transaction-wallet-option" aria-pressed={value === wallet.id}
           onClick={() => update(wallet.id)}>
-          <WalletIcon wallet={wallet}/><span>{wallet.name}<small>{money(balances.get(wallet.id) || 0)}</small></span>
+          <WalletIcon wallet={wallet}/><span className="transaction-wallet-copy">{wallet.name}<small>{money(balances.get(wallet.id) || 0)}</small></span>
         </button>)}
       </div>
     </div>)}
@@ -379,11 +397,25 @@ export function openTransactionEditor(workspace, state, date, lastWalletId, orig
       const transaction = metadata();
       const amount = numberFrom(form.amount);
       if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal harus lebih dari nol.');
-      const saved = workspace.change(current => saveTransaction(current, {
-        ...form, amount, tags: original && form.tags === original.tags.join(', ') ? original.tags
+      const saved = workspace.change(current => {
+        let subcategoryId = form.subcategoryId;
+        let next = current;
+        if (form.newCategoryName !== undefined) {
+          const name = form.newCategoryName.trim();
+          if (!name) throw new Error('Isi nama subkategori baru.');
+          const categoryId = form.newCategoryParent;
+          const existing = current.subcategories.find(item => active(item) && item.categoryId === categoryId
+            && item.name.toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID'));
+          subcategoryId = existing?.id || uid();
+          if (!existing) next = { ...current, subcategories: [...current.subcategories,
+            { id: subcategoryId, categoryId, name, icon: form.newCategoryIcon, archivedOn: '' }] };
+        }
+        return saveTransaction(next, {
+        ...form, subcategoryId, amount, tags: original && form.tags === original.tags.join(', ') ? original.tags
           : form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
         destination: decodeDestination(form.destination)
-      }, original, transaction), original ? 'Transaksi diperbarui.' : 'Transaksi dicatat.', form.walletId);
+      }, original, transaction);
+      }, original ? 'Transaksi diperbarui.' : 'Transaksi dicatat.', form.walletId);
       if (saved && !original) workspace.showAllocation(transaction.id);
       return saved;
     }
