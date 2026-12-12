@@ -14,3 +14,19 @@ for (const body of ['<script/>','<foreignObject/>','<g onload="x"/>','<use href=
 assert.equal(saveAvatar({setItem(){throw Error('kuota');}},'x',{kind:'initials',color:avatarColors[0]}),false);
 assert.equal(readAvatar({getItem:()=>'{invalid'},'x').invalid,true);
 console.log('✓ Profil: nama, sapaan, preferensi, avatar tidak valid dan kegagalan penyimpanan.');
+
+const {dueReminders,reminderCalendar,reminderConfigForServer}=await import('../src/profile-reminders.js');
+const prefs={firstReminderDate:'2026-11-01',lastBackupDate:'2026-12-10'};
+const empty={finance:{transactions:[]},steps:[]};
+const testTime=new Date(2026,11,12,20);
+assert.deepEqual(dueReminders(prefs,empty,new Date(2026,11,12,19,59)),[]);
+assert.equal(dueReminders(prefs,empty,testTime)[0].id,'transaction');
+assert.deepEqual(dueReminders(prefs,{...empty,finance:{transactions:[{createdAt:testTime.toISOString()}]}},testTime),[]);
+assert.deepEqual(dueReminders({...prefs,reminderDays:{transaction:{date:'2026-12-12',snooze:+testTime+3600000}}},empty,testTime),[]);
+assert.equal(dueReminders({...prefs,reminderDays:{transaction:{date:'2026-12-11',dismissed:true}}},empty,testTime)[0].id,'transaction');
+assert.equal(reminderConfigForServer({step:{time:'99:99',days:[9]}}).find(item=>item.id==='step').time,'18:00');
+const calendar=reminderCalendar({id:'review',time:'19:00',days:[0]},'https://langkah.example',testTime);
+assert.match(calendar,/DTSTART:20261213T190000\r\nRRULE:FREQ=WEEKLY;BYDAY=SU\r\n/);
+assert.ok(calendar.includes('TRIGGER:PT0S\r\n'));
+assert.ok(calendar.split('\r\n').every(line=>Buffer.byteLength(line)<=75));
+console.log('✓ Pengingat: jam lokal, hari, snooze, pergantian tanggal, transaksi selesai, dan iCalendar.');

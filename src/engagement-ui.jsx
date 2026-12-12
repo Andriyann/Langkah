@@ -1,3 +1,4 @@
+import { ReminderSettings } from './profile-reminder-ui';
 import { ProfileIdentity, ProfileTheme } from './profile-ui';
 import { IconBadge } from './icons';
 import { InstallApp } from './pwa';
@@ -157,6 +158,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
     <Heading title="Profil" icon="Contact"/>
     <ProfileIdentity {...{prefs,setPrefs,notify}} {...profileProps}/>
     <ProfileTheme {...{prefs,setPrefs,state,setSection,notify}}/>
+    <ReminderSettings {...{prefs,setPrefs,notify}}/>
     <InstallApp prefs={prefs} setPrefs={setPrefs}/>
     <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tampilan dan interaksi</h2>
       {settingRows.map(([key, label, detail]) => <label className="setting-row" key={key}>

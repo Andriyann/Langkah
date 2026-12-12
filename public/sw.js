@@ -44,3 +44,19 @@ self.addEventListener('fetch', event => {
     return response;
   })());
 });
+
+self.addEventListener('notificationclick', event => {
+  const id = event.notification.data?.reminder;
+  event.notification.close();
+  if (!['transaction','step','review','backup'].includes(id)) return;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const existing = clients.find(client => new URL(client.url).pathname === '/');
+    if (existing) {
+      await existing.focus();
+      existing.postMessage({langkahReminder:id});
+    } else {
+      await self.clients.openWindow(id === 'transaction' ? '/?aksi=catat-transaksi' : '/?pengingat=' + id);
+    }
+  })());
+});

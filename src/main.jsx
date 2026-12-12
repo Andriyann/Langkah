@@ -1,3 +1,4 @@
+import { ActiveReminder } from './profile-reminder-ui';
 import { Avatar } from './profile-avatar';
 import { AvatarEditor, ProfileNames } from './profile-ui';
 import { applyProfileTheme, avatarKey, readAvatar, saveAvatar, nicknameFor } from './profile';
@@ -62,7 +63,7 @@ function downloadBackup(state) {
   downloadFile(JSON.stringify(state, null, 2), 'application/json', `langkah-${today()}.json`);
 }
 
-function Backup({ state, replaceState, close, notify, ask }) {
+function Backup({ state, replaceState, close, notify, ask, onExport }) {
   async function importFile(event) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -98,7 +99,7 @@ function Backup({ state, replaceState, close, notify, ask }) {
   }
   return <>
     <p>Unduh cadangan JSON sebelum memindahkan, mengganti, atau mengosongkan data di browser ini.</p>
-    <button className="button quiet" type="button" onClick={() => downloadBackup(state)}><Download size={16}/>Unduh JSON</button>
+    <button className="button quiet" type="button" onClick={onExport}><Download size={16}/>Unduh JSON</button>
     <label className="field"><span><Upload size={16}/>Pulihkan dari JSON</span><input type="file" accept=".json,application/json" onChange={importFile}/></label>
     <div className="record-actions"><button className="button quiet" type="button" onClick={() => replace(true)}>Muat data contoh</button>
       <button className="button quiet" type="button" onClick={() => replace(false)}>Reset ke Data Kosong</button></div>
@@ -567,6 +568,28 @@ function App() {
     url.searchParams.delete('aksi');
     history.replaceState(history.state, '', url);
   }, []);
+  function openReminder(id) {
+    if (id === 'transaction') { selectTab(3); recordTransaction(); }
+    else if (id === 'step') selectTab(2);
+    else if (id === 'review') selectTab(6);
+    else if (id === 'backup') { selectTab(7); openBackup(); }
+  }
+  useEffect(()=>{
+    const url = new URL(location.href);
+    const reminder = url.searchParams.get('pengingat');
+    if (['step','review','backup'].includes(reminder)) {
+      url.searchParams.delete('pengingat');
+      history.replaceState(history.state,'',url);
+      openReminder(reminder);
+    }
+    const open = event => { if (['transaction','step','review','backup'].includes(event.data?.langkahReminder)) openReminder(event.data.langkahReminder); };
+    navigator.serviceWorker?.addEventListener('message',open);
+    return ()=>navigator.serviceWorker?.removeEventListener('message',open);
+  },[]);
+  function exportProfileBackup() {
+    downloadBackup(current.current);
+    setPrefs({lastBackupDate:today()});
+  }
   const recordAllocation = destination => openTransactionEditor(financeWorkspace,
     current.current, today(), prefsRef.current.lastWalletId, undefined, { type: 'allocation', destination });
   const goPage = label => selectTab(navigation.findIndex(([name]) => name === label));
@@ -616,9 +639,10 @@ function App() {
         </button>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
+        <ActiveReminder {...{prefs,setPrefs,state}} open={openReminder} visible={tab===0 || tab===3}/>
         <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab, goalFlash }}
           downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
-          exportBackup={() => downloadBackup(current.current)}
+          exportBackup={exportProfileBackup}
           streak={streak} avatar={profileAvatar.avatar} avatarInvalid={profileAvatar.invalid} {...{openAvatar,updateAvatar}}
           profileAccount={{email:account,owner:isOwner}}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
@@ -634,7 +658,7 @@ function App() {
       title: 'Fokus dua menit', sheet: true, beforeClose: () => { focusRun.current = null; },
       content: dismiss => <FocusTimer name={focus.step.name} onComplete={() => finishFocus(focus)} close={() => dismiss()}/>
     }} close={() => { focusRun.current = null; setFocus(null); }}/>}
-    {dialog && <Dialog key={dialog.dialogKey} config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} close={() => setDialog(null)}/> } : dialog}
+    {dialog && <Dialog key={dialog.dialogKey} config={dialog.backup ? { ...dialog, content: <Backup {...{ state, replaceState, notify, ask }} onExport={exportProfileBackup} close={() => setDialog(null)}/> } : dialog}
       feedback={confirmation ? null : storageFeedback} close={() => { setStorageBlocked(false); setDialog(null); }}/>}
     {confirmation && <Dialog config={{
       title: confirmation.title, caption: confirmation.caption, content: <p>{confirmation.message}</p>,
