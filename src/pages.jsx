@@ -1,3 +1,5 @@
+import { greetingFor, nicknameFor } from './profile';
+import { Avatar } from './profile-avatar';
 import { dueLoans, LoanReminders } from './loan-payment-ui';
 import { LoanPage } from './loan-ui';
 import { IconBadge } from './icons';
@@ -85,9 +87,9 @@ function QuickStep({ save }) {
   </div>;
 }
 
-export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth, goalFlash, financeWorkspace }) {
+export function TodayPage({ state, date, financial, goal, counts, edit, toggle, remove, opening, tunas, startFocus, addQuickStep, recordTransaction, showWealth, goalFlash, financeWorkspace, prefs, avatar }) {
   const hour = new Date().getHours();
-  const greeting = hour < 4 || hour >= 19 ? 'Selamat malam' : hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : 'Selamat sore';
+  const greeting = greetingFor(hour,nicknameFor(prefs));
   const streak = consecutive(counts, date);
   const previousStreak = useRef(streak);
   const [roll, setRoll] = useState(false);
@@ -115,7 +117,7 @@ export function TodayPage({ state, date, financial, goal, counts, edit, toggle, 
   return <div className="page-stack">
     <section className="hero opening-hero" data-compact={hasSteps}>
       <div className="today-hero-copy"><div className="flex flex-wrap items-center justify-between gap-3" data-opening-item="greeting">
-        <p className="eyebrow">{greeting}</p>
+        <p className="eyebrow profile-greeting"><Avatar avatar={avatar} name={prefs.displayName} size={28}/><span>{greeting}</span></p>
         <button className="hero-badge" onClick={() => edit('profile')}>{goal.days > 0
           ? <><AnimatedNumber value={goal.days} format={integer.format} opening={opening} introOnly/> hari menuju target</>
           : countdown}</button>

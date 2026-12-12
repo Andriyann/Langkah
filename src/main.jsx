@@ -1,4 +1,6 @@
-import { applyProfileTheme } from './profile';
+import { Avatar } from './profile-avatar';
+import { AvatarEditor, ProfileNames } from './profile-ui';
+import { applyProfileTheme, avatarKey, readAvatar, saveAvatar, nicknameFor } from './profile';
 import { dueLoans } from './loan-payment-ui';
 import { preserveMigration } from './loan-migration';
 import { InstallApp, PwaUpdate } from './pwa';
@@ -30,7 +32,7 @@ applyProfileTheme(initialPrefs,legacyDark);
 const navigation = [
   ['Hari ini', House, TodayPage], ['Impian', Flag, DreamsPage], ['Langkah', Footprints, StepsPage],
   ['Keuangan', CircleDollarSign, FinancePage], ['Simulasi', ChartNoAxesCombined, SimulationPage],
-  ['Peta Hidup', Compass, LifePage], ['Refleksi', NotebookPen, ReflectionPage], ['Pengaturan', Settings, SettingsPage]
+  ['Peta Hidup', Compass, LifePage], ['Refleksi', NotebookPen, ReflectionPage], ['Profil', Settings, SettingsPage]
 ];
 
 function load() {
@@ -104,6 +106,9 @@ function Backup({ state, replaceState, close, notify, ask }) {
 }
 
 function App() {
+  const [profileAvatar,setProfileAvatar] = useState(() => {
+    try { return readAvatar(localStorage,avatarKey(account)); } catch { return {avatar:null,invalid:true}; }
+  });
   const [prefs, setUi] = useState(() => readUi(preferenceKey));
   const prefsRef = useRef(prefs);
   const [opening, finishOpening] = useOpening(prefs.quiet);
@@ -145,6 +150,29 @@ function App() {
     setUi(next);
     writeUi(preferenceKey, next);
   }
+
+  function updateAvatar(value) {
+    try {
+      if (saveAvatar(localStorage,avatarKey(account),value)) {
+        setProfileAvatar({avatar:value,invalid:false});
+        return true;
+      }
+    } catch {}
+    notify('Avatar belum tersimpan. Coba kosongkan ruang perangkat.');
+    return false;
+  }
+  function openAvatar() {
+    setDialog({title:'Ganti foto atau avatar',sheet:true,dialogKey:uid(),
+      content:dismiss => <AvatarEditor current={profileAvatar.avatar} name={prefs.displayName} save={updateAvatar} dismiss={dismiss}/>});
+  }
+  useEffect(()=>{
+    if (!account || opening || prefsRef.current.profileIntroSeen || prefsRef.current.displayName || location.search) return;
+    setPrefs({profileIntroSeen:true});
+    setDialog(currentDialog => currentDialog || {title:'Mau dipanggil apa?',sheet:true,dialogKey:uid(),
+      content:dismiss => <div className="profile-fields"><p>Kamu bisa mengubahnya kapan saja di Profil.</p>
+        <ProfileNames prefs={prefsRef.current} intro save={values=>{setPrefs(values);dismiss(()=>openAvatar());}}/>
+        <button type="button" className="button quiet" onClick={()=>dismiss()}>Lewati</button></div>});
+  },[opening]);
 
   useEffect(() => {
     function sync(event) {
@@ -566,6 +594,9 @@ function App() {
         {navigation.map((_, index) => menuButton(index, () => selectTab(index)))}
       </nav>
       <div className="sidebar-footer">
+        <button className="button quiet profile-chip" aria-label="Buka Profil" onClick={()=>selectTab(7)}>
+          <Avatar avatar={profileAvatar.avatar} name={prefs.displayName}/><span>{prefs.displayName || 'Profil'}</span>
+        </button>
         <div className="sidebar-streak"><Tunas variant="sidebar" {...tunas}/>
           <div><strong><Flame size={15} aria-hidden="true"/>{streak} hari</strong><small>Streak aktif</small></div>
         </div>
@@ -580,11 +611,16 @@ function App() {
     <main className="content">
       <header className="topbar"><span className="mobile-brand" data-opening-anchor aria-label="Langkah"><ArrowUpRight size={18}/></span><time dateTime={date}><CalendarDays size={17}/>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>
         <Tunas variant="header" {...tunas}/>
+        <button className="button quiet profile-chip profile-chip-mobile" aria-label="Buka Profil" onClick={()=>selectTab(7)}>
+          <Avatar avatar={profileAvatar.avatar} name={prefs.displayName} size={32}/>
+        </button>
       </header>
       <div className="page-entry" key={tab} ref={pageRef}>
         <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab, goalFlash }}
           downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
           exportBackup={() => downloadBackup(current.current)}
+          streak={streak} avatar={profileAvatar.avatar} avatarInvalid={profileAvatar.invalid} {...{openAvatar,updateAvatar}}
+          profileAccount={{email:account,owner:isOwner}}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>

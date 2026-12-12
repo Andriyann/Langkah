@@ -1,3 +1,4 @@
+import { ProfileIdentity } from './profile-ui';
 import { IconBadge } from './icons';
 import { InstallApp } from './pwa';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -146,14 +147,15 @@ export function FocusTimer({ name, onComplete, close, duration = 120_000 }) {
   </div>;
 }
 
-export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBackup, notify, accountControls }) {
+export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBackup, notify, accountControls, ...profileProps }) {
   const settingRows = [
     ['quiet', 'Mode tenang', 'Kurangi gerakan dan matikan animasi diam serta perayaan.'],
     ['vibration', 'Getar', 'Getaran singkat saat langkah diselesaikan, jika perangkat mendukung.'],
     ['sound', 'Suara', 'Bunyi singkat saat sesi fokus yang kamu mulai selesai.']
   ];
   return <div className="page-stack">
-    <Heading title="Pengaturan" icon="Settings"/>
+    <Heading title="Profil" icon="Contact"/>
+    <ProfileIdentity {...{prefs,setPrefs,notify}} {...profileProps}/>
     <InstallApp prefs={prefs} setPrefs={setPrefs}/>
     <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tampilan dan interaksi</h2>
       <label className="setting-row"><span><strong>Mode tampilan</strong><small>Gunakan tampilan gelap</small></span>
@@ -163,13 +165,15 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
         <input type="checkbox" checked={prefs[key]} onChange={event => setPrefs({ [key]: event.target.checked })}/>
       </label>)}
     </Card>
-    <Card><h2 className="themed-heading"><IconBadge name="Contact" tone="income" size={16}/>Profil</h2><form onSubmit={event => {
+    <Card><h2 className="themed-heading"><IconBadge name="Contact" tone="income" size={16}/>Preferensi</h2><form onSubmit={event => {
       event.preventDefault();
       const birth = new FormData(event.currentTarget).get('birth');
       if (setSection('profile', { ...state.profile, birth })) notify('Tanggal lahir disimpan.');
     }}>
       <Field key={state.profile.birth} label="Tanggal lahir" name="birth" type="date" defaultValue={state.profile.birth} max={date}/>
       <button className="button quiet settings-save" type="submit">Simpan tanggal lahir</button>
+      <p>Mata uang · Rupiah (IDR)</p><small>{state.finance.wallets.length ? 'Nominal dompet tercatat dalam rupiah.' : 'Langkah mencatat nominal dalam rupiah.'}</small>
+      <p>Bahasa · Indonesia <span className="tag">Bahasa lain segera</span></p>
     </form></Card>
     <Card><h2 className="themed-heading"><IconBadge name="DatabaseBackup" tone="asset" size={16}/>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
       <button className="button quiet settings-save" onClick={openBackup}><Download size={16}/>Cadangan data</button></Card>

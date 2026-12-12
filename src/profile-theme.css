@@ -154,3 +154,31 @@
   --hero-muted: #edf1ef;
   --lime-hover: #deef78;
 }
+
+.profile-fields { display: grid; gap: 12px; min-width: 0; }
+.profile-fields .button, .profile-identity .button, .profile-chip { min-height: 44px; }
+.profile-fields > .primary { min-height: 48px; }
+.profile-avatar {
+  display: inline-grid; place-items: center; flex: 0 0 auto; overflow: hidden; border-radius: 50%;
+  border: 2px solid var(--lime); color: #17231c; font-weight: 750; vertical-align: middle;
+  transition: transform var(--motion-feedback) var(--ease-standard);
+}
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+button:hover > .profile-avatar, button:focus-visible > .profile-avatar { transform: scale(1.06); }
+.quiet-motion button > .profile-avatar { transition: none; transform: none; }
+@media(prefers-reduced-motion:reduce) { button > .profile-avatar { transition: none; transform: none; } }
+.profile-identity { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 16px; align-items: center; }
+.profile-identity > :nth-child(n+3) { grid-column: 1 / -1; }
+.profile-identity p { overflow-wrap: anywhere; }
+.profile-chip { justify-content: flex-start; max-width: 100%; }
+.profile-chip span:last-child, .profile-greeting span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-chip-mobile { display: none; }
+.profile-greeting { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.profile-crop { width: min(100%,256px); aspect-ratio: 1; border-radius: 50%; touch-action: none; }
+.profile-swatch { min-width: 44px; color: #17231c; }
+.profile-avatar-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.profile-avatar-grid button { min-height: 52px; position: relative; background: var(--soft); }
+.profile-avatar-grid button[aria-pressed=true] { outline: 2px solid var(--focus-ring); }
+.profile-avatar-grid img { width: 100%; min-width: 0; aspect-ratio: 1; border-radius: 50%; }
+.profile-avatar-grid span { position: absolute; inset: auto 4px 4px auto; background: var(--lime); color: var(--lime-text); }
+@media(max-width:760px) { .profile-chip-mobile { display:inline-flex; padding: 4px; } }

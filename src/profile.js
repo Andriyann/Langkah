@@ -49,7 +49,7 @@ export function saveAvatar(storage,key,avatar) {
 export function validAvatarSvg(svg) {
   if (typeof svg !== 'string' || new TextEncoder().encode(svg).length > 50000 || !/^\s*<svg[\s>]/.test(svg)
       || !/\bxmlns=["']http:\/\/www\.w3\.org\/2000\/svg["']/.test(svg)
-      || /<!|<\?|<\/?(?:[\w.-]+:)?(?:script|foreignObject|style|image|animate\w*|set|a)\b|\s(?:[\w.-]+:)?on[\w-]+\s*=|@import|url\s*\(|\s(?:[\w.-]+:)?(?:href|src)\s*=/i.test(svg)) return false;
+      || /<!DOCTYPE|<!ENTITY|<\?|<\/?(?:[\w.-]+:)?(?:script|foreignObject|style|image|animate\w*|set|a)\b|\s(?:[\w.-]+:)?on[\w-]+\s*=|@import|url\s*\((?!\s*[\x22\x27]?#)|\s(?:[\w.-]+:)?(?:href|src)\s*=\s*(?!["\x27]#[\w.-]+["\x27])/i.test(svg)) return false;
   if (typeof DOMParser === 'undefined') return true;
   const xml = new DOMParser().parseFromString(svg,'image/svg+xml');
   return !xml.querySelector('parsererror') && xml.documentElement.localName === 'svg'
