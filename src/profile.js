@@ -63,3 +63,23 @@ export function validAvatarSvg(svg) {
     return !/url\s*\((?!\s*["']?#)|@import/i.test(attr.value);
   }));
 }
+
+export function cropPlacement(width,height,crop,size) {
+  const rotated = crop.turn % 2;
+  const wide = rotated ? height : width;
+  const high = rotated ? width : height;
+  const zoom = Math.max(1,Math.min(4,crop.zoom));
+  const scale = Math.max(size/wide,size/high) * zoom;
+  const clamp = (value,limit)=>Math.max(-limit,Math.min(limit,value));
+  return {
+    scale,
+    x:clamp(crop.x*size,Math.max(0,(wide*scale-size)/2)),
+    y:clamp(crop.y*size,Math.max(0,(high*scale-size)/2))
+  };
+}
+export function imageSignature(type, bytes) {
+  if (type==='image/jpeg') return bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
+  if (type==='image/png') return [137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
+  const ascii = (offset,length) => String.fromCharCode(...bytes.slice(offset,offset+length));
+  return type==='image/webp' && ascii(0,4)==='RIFF' && ascii(8,4)==='WEBP';
+}

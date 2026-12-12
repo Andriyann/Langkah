@@ -39,3 +39,11 @@ assert.equal(await checkPin('111111',pin),false);
 assert.equal(failedPin({...pin,failures:2},10000).retryAt,18000);
 assert.equal(failedPin({...pin,failures:10},10000).retryAt,310000);
 console.log('✓ PIN lokal: PBKDF2, verifikasi, dan batas jeda percobaan.');
+
+const {cropPlacement,imageSignature}=await import('../src/profile.js');
+assert.deepEqual(cropPlacement(400,200,{turn:1,x:1,y:1,zoom:1},256),{scale:1.28,x:0,y:128});
+assert.deepEqual(cropPlacement(200,200,{turn:0,x:-5,y:5,zoom:2},256),{scale:2.56,x:-128,y:128});
+assert.equal(imageSignature('image/png',Uint8Array.of(137,80,78,71,13,10,26,10)),true);
+assert.equal(imageSignature('image/png',new TextEncoder().encode('<svg></svg>')),false);
+assert.equal(saveAvatar({setItem(){}},'x',{kind:'photo',dataUrl:'data:image/jpeg;base64,'+'A'.repeat(100001)}),false);
+console.log('✓ Foto: penjepitan crop setelah rotasi/zoom, penolakan penyamaran SVG, dan batas penyimpanan.');

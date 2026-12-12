@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarColors, avatarStyles, validAvatarSvg } from './profile';
+import { avatarColors, avatarStyles, validAvatarSvg, cropPlacement, imageSignature } from './profile';
 import { Field } from './ui';
 
 export function Avatar({ avatar, name, size = 40, decorative = true }) {
@@ -20,11 +20,7 @@ const clamp = (value,limit) => Math.max(-limit,Math.min(limit,value));
 function paint(canvas, bitmap, crop, size) {
   const ctx = canvas.getContext('2d');
   canvas.width = canvas.height = size;
-  const rotated = crop.turn % 2;
-  const width = rotated ? bitmap.height : bitmap.width, height = rotated ? bitmap.width : bitmap.height;
-  const scale = Math.max(size/width,size/height) * crop.zoom;
-  const x = clamp(crop.x * size,(width * scale - size)/2);
-  const y = clamp(crop.y * size,(height * scale - size)/2);
+  const {scale,x,y} = cropPlacement(bitmap.width,bitmap.height,crop,size);
   ctx.translate(size/2+x,size/2+y);
   ctx.rotate(crop.turn*Math.PI/2);
   ctx.drawImage(bitmap,-bitmap.width*scale/2,-bitmap.height*scale/2,bitmap.width*scale,bitmap.height*scale);
@@ -74,6 +70,7 @@ export function AvatarEditor({ current, name, save, dismiss }) {
     const generation = ++fileGeneration.current;
     if (!mime.includes(file.type) || file.size > 10*1024*1024) { setError('Pilih JPEG, PNG, atau WebP hingga 10 MB.'); return; }
     try {
+      if (!imageSignature(file.type,new Uint8Array(await file.slice(0,12).arrayBuffer()))) throw Error('Format foto tidak cocok.');
       const image = await createImageBitmap(file,{imageOrientation:'from-image'});
       if (generation !== fileGeneration.current) { image.close(); return; }
       setBitmap(image); setCrop(startingCrop); setError('');

@@ -159,6 +159,7 @@ function App() {
 
   function updateAvatar(value) {
     try {
+      value = {...value,updatedAt:new Date().toISOString()};
       if (saveAvatar(localStorage,avatarKey(account),value)) {
         setProfileAvatar({avatar:value,invalid:false});
         return true;
@@ -508,7 +509,8 @@ function App() {
     const seenTips = { ...latest.seenTips, ...prefsRef.current.seenTips };
     const tip = chooseTip({ seen: seenTips, date, hour: new Date().getHours(), streak, financial, loanDue: dueLoans(current.current.finance,date).length > 0, surprise: special });
     if (tip) setPrefs({ seenTips: { ...seenTips, [tip.id]: date } });
-    setInteraction({ anchor, tip });
+    const nickname = nicknameFor(prefsRef.current);
+    setInteraction({ anchor, tip:tip && special && nickname ? {...tip,text:`Semangat, ${nickname}! ${tip.text}`} : tip });
   }
   function saveTip(tip) {
     edit('lessons', { name: tip.category === 'surprise' ? 'Kejutan dari Tunas' : 'Tip dari Tunas', detail: tip.text, date });
