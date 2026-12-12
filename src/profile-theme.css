@@ -182,3 +182,25 @@ button:hover > .profile-avatar, button:focus-visible > .profile-avatar { transfo
 .profile-avatar-grid img { width: 100%; min-width: 0; aspect-ratio: 1; border-radius: 50%; }
 .profile-avatar-grid span { position: absolute; inset: auto 4px 4px auto; background: var(--lime); color: var(--lime-text); }
 @media(max-width:760px) { .profile-chip-mobile { display:inline-flex; padding: 4px; } }
+
+.profile-theme-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 8px; margin-block: 12px; }
+.profile-theme-preview { --preview-panel: #f6f7f2; --preview-accent: #d9f27e; --preview-ink: #182b11;
+  min-height: 70px; padding: 8px; border: 1px solid var(--border-control); border-radius: 12px;
+  text-align: start; color: #17231c; background: var(--preview-panel); }
+.profile-theme-preview i { display: block; padding-inline: 6px; background: var(--preview-accent); color: var(--preview-ink);
+  border-radius: 8px; font-style: normal; margin-top: 4px; }
+.profile-theme-preview[aria-pressed=true] { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.profile-theme-preview[data-theme=samudra] { --preview-panel:#e0eff2; --preview-accent:#8cf0e9; --preview-ink:#102c33; }
+.profile-theme-preview[data-theme=senja] { --preview-panel:#f4e6d6; --preview-accent:#ffcb85; --preview-ink:#332012; }
+.profile-theme-preview[data-theme=anggur] { --preview-panel:#f1e4ef; --preview-accent:#f6bbdf; --preview-ink:#34172e; }
+.profile-theme-preview[data-theme=grafit] { --preview-panel:#e5e9ed; --preview-accent:#deef78; --preview-ink:#222814; }
+.dark .profile-theme-preview { --preview-panel:#1e3027; color:#eef4ee; }
+.dark .profile-theme-preview[data-theme=samudra] { --preview-panel:#19333b; }
+.dark .profile-theme-preview[data-theme=senja] { --preview-panel:#3a2a21; }
+.dark .profile-theme-preview[data-theme=anggur] { --preview-panel:#39283b; }
+.dark .profile-theme-preview[data-theme=grafit] { --preview-panel:#303740; }
+:root[data-theme]:not([data-theme=tunas]) {
+  --tunas-leaf: color-mix(in srgb, var(--lime) 80%, var(--progress));
+  --tunas-shoot: color-mix(in srgb, var(--lime) 85%, white);
+  --tunas-stroke: var(--lime-text);
+}

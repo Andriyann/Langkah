@@ -1,5 +1,5 @@
 import { Avatar, AvatarEditor } from './profile-avatar';
-import { avatarColors, cleanName } from './profile';
+import { avatarColors, cleanName, applyProfileTheme } from './profile';
 import { IconBadge } from './icons';
 import { AnimatedNumber, Card, Field } from './ui';
 
@@ -39,3 +39,38 @@ export function ProfileIdentity({ prefs, setPrefs, avatar, profileAccount, avata
   </>;
 }
 export { AvatarEditor };
+
+const themeNames = {tunas:'Tunas',samudra:'Samudra',senja:'Senja',anggur:'Anggur',grafit:'Grafit'};
+export function ProfileTheme({prefs,setPrefs,state,setSection,notify}) {
+  const currentMode = prefs.appearance || (state.dark?'dark':'light');
+  function pickTheme(theme) {
+    if (theme===prefs.theme) return;
+    const previous=prefs.theme;
+    const apply=()=>{
+      setPrefs({theme});
+      applyProfileTheme({...prefs,theme},state.dark);
+    };
+    if (!prefs.quiet && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.startViewTransition) {
+      document.startViewTransition(apply);
+    } else apply();
+    notify(`Tema ${themeNames[theme]} diterapkan.`,()=>{
+      setPrefs({theme:previous});
+      applyProfileTheme({...prefs,theme:previous},state.dark);
+    });
+  }
+  return <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tema dan mode</h2>
+    <div className="profile-theme-grid" role="group" aria-label="Tema warna">
+      {Object.entries(themeNames).map(([key,label])=><button type="button" className="profile-theme-preview"
+        data-theme={key} key={key} aria-pressed={prefs.theme===key} onClick={()=>pickTheme(key)}>
+        <span>{label}</span><i aria-hidden="true">{prefs.theme===key?'✓':'↗'}</i>
+      </button>)}
+    </div>
+    <div className="transaction-choices" role="group" aria-label="Mode tampilan">
+      {[['light','Terang'],['dark','Gelap'],['system','Ikuti sistem']].map(([mode,label])=><button key={mode}
+        className="transaction-chip" type="button" aria-pressed={currentMode===mode} onClick={()=>{
+          if (mode!=='system' && state.dark!==(mode==='dark') && !setSection('dark',mode==='dark')) return;
+          setPrefs({appearance:mode});
+        }}>{label}</button>)}
+    </div>
+  </Card>;
+}

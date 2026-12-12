@@ -1,4 +1,4 @@
-import { ProfileIdentity } from './profile-ui';
+import { ProfileIdentity, ProfileTheme } from './profile-ui';
 import { IconBadge } from './icons';
 import { InstallApp } from './pwa';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -11,16 +11,16 @@ const forms = ['Tunas', 'Dua daun', 'Semak kecil', 'Pohon muda'];
 export function TunasArt({ stage, happy }) {
   return <svg viewBox="0 0 90 90" aria-hidden="true">
     <ellipse cx="45" cy="78" rx="23" ry="4" fill="#102d20" opacity=".25"/>
-    <path d="M45 76c-2-18 1-36 4-52" stroke="#294e32" strokeWidth={stage === 3 ? 8 : 5} fill="none" strokeLinecap="round"/>
-    {stage >= 2 && <path d="M21 60C9 55 9 43 17 37c-3-10 7-20 17-18 4-10 22-12 27-3 13-1 18 8 16 17 10 5 11 17 2 23-11 9-41 12-58 4Z" fill={stage === 3 ? '#a8cc60' : '#b8db6f'} stroke="#294e32" strokeWidth="2.5"/>}
-    {stage < 2 && <path d="M45 49C26 49 24 32 22 26c16 0 27 8 23 23Z" fill="#a8cc60" stroke="#294e32" strokeWidth="2.5"/>}
+    <path d="M45 76c-2-18 1-36 4-52" stroke="var(--tunas-stroke,#294e32)" strokeWidth={stage === 3 ? 8 : 5} fill="none" strokeLinecap="round"/>
+    {stage >= 2 && <path d="M21 60C9 55 9 43 17 37c-3-10 7-20 17-18 4-10 22-12 27-3 13-1 18 8 16 17 10 5 11 17 2 23-11 9-41 12-58 4Z" fill={stage === 3 ? 'var(--tunas-leaf,#a8cc60)' : 'var(--tunas-leaf,#b8db6f)'} stroke="var(--tunas-stroke,#294e32)" strokeWidth="2.5"/>}
+    {stage < 2 && <path d="M45 49C26 49 24 32 22 26c16 0 27 8 23 23Z" fill="var(--tunas-leaf,#a8cc60)" stroke="var(--tunas-stroke,#294e32)" strokeWidth="2.5"/>}
     <path d={stage >= 2 ? 'M47 44c1-14 9-19 23-19-1 10-9 18-23 19Z' : 'M45 49c-2-15 5-27 21-31 1 15-6 27-21 31Z'}
-      fill="#d9f27e" stroke="#294e32" strokeWidth="2.5" strokeLinejoin="round"/>
-    {stage === 0 && <path d="M22 26c8 4 16 9 22 20" stroke="#294e32" strokeWidth="1.5" fill="none"/>}
-    {stage >= 1 && <path d="M43 56c-10-1-15-8-17-16 11 0 16 5 17 16Z" fill="#e6f59d" stroke="#294e32" strokeWidth="2"/>}
-    <path d="M30 68c0-8 7-13 16-13 9 0 16 5 16 13 0 6-7 10-16 10-9 0-16-4-16-10Z" fill="#d9f27e" stroke="#294e32" strokeWidth="2"/>
-    <g className="tunas-eyes" fill="#182b11"><circle cx="40" cy="66" r="1.8"/><circle cx="52" cy="66" r="1.8"/></g>
-    <path d={happy ? 'M41 70q5 8 10 0Z' : 'M42 70q4 4 8 0'} fill={happy ? '#294e32' : 'none'} stroke="#294e32" strokeWidth="1.5" strokeLinecap="round"/>
+      fill="var(--lime)" stroke="var(--tunas-stroke,#294e32)" strokeWidth="2.5" strokeLinejoin="round"/>
+    {stage === 0 && <path d="M22 26c8 4 16 9 22 20" stroke="var(--tunas-stroke,#294e32)" strokeWidth="1.5" fill="none"/>}
+    {stage >= 1 && <path d="M43 56c-10-1-15-8-17-16 11 0 16 5 17 16Z" fill="var(--tunas-shoot,#e6f59d)" stroke="var(--tunas-stroke,#294e32)" strokeWidth="2"/>}
+    <path d="M30 68c0-8 7-13 16-13 9 0 16 5 16 13 0 6-7 10-16 10-9 0-16-4-16-10Z" fill="var(--lime)" stroke="var(--tunas-stroke,#294e32)" strokeWidth="2"/>
+    <g className="tunas-eyes" fill="var(--lime-text)"><circle cx="40" cy="66" r="1.8"/><circle cx="52" cy="66" r="1.8"/></g>
+    <path d={happy ? 'M41 70q5 8 10 0Z' : 'M42 70q4 4 8 0'} fill={happy ? 'var(--tunas-stroke,#294e32)' : 'none'} stroke="var(--tunas-stroke,#294e32)" strokeWidth="1.5" strokeLinecap="round"/>
   </svg>;
 }
 
@@ -156,10 +156,9 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
   return <div className="page-stack">
     <Heading title="Profil" icon="Contact"/>
     <ProfileIdentity {...{prefs,setPrefs,notify}} {...profileProps}/>
+    <ProfileTheme {...{prefs,setPrefs,state,setSection,notify}}/>
     <InstallApp prefs={prefs} setPrefs={setPrefs}/>
     <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tampilan dan interaksi</h2>
-      <label className="setting-row"><span><strong>Mode tampilan</strong><small>Gunakan tampilan gelap</small></span>
-        <input type="checkbox" checked={state.dark} onChange={event => setSection('dark', event.target.checked)}/></label>
       {settingRows.map(([key, label, detail]) => <label className="setting-row" key={key}>
         <span><strong>{label}</strong><small>{detail}</small></span>
         <input type="checkbox" checked={prefs[key]} onChange={event => setPrefs({ [key]: event.target.checked })}/>
@@ -192,7 +191,8 @@ export function Celebration({ finish }) {
     node.width = width * scale;
     node.height = height * scale;
     context.scale(scale, scale);
-    const palette = ['#d9f27e', '#a9d654', '#5f8c1e', '#e7bb7e'];
+    const tokens = getComputedStyle(document.documentElement);
+    const palette = ['--lime','--progress','--icon-asset','--icon-goal'].map(token=>tokens.getPropertyValue(token).trim());
     const bits = Array.from({ length: 32 }, (_, index) => ({
       x: (Math.random() - .5) * Math.min(330, width), y: Math.random() * -185 - 35,
       spin: (Math.random() - .5) * 7, color: palette[index % palette.length]
