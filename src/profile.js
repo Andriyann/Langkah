@@ -50,8 +50,16 @@ export function validAvatarSvg(svg) {
   if (typeof svg !== 'string' || new TextEncoder().encode(svg).length > 50000 || !/^\s*<svg[\s>]/.test(svg)
       || !/\bxmlns=["']http:\/\/www\.w3\.org\/2000\/svg["']/.test(svg)
       || /<!DOCTYPE|<!ENTITY|<\?|<\/?(?:[\w.-]+:)?(?:script|foreignObject|style|image|animate\w*|set|a)\b|\s(?:[\w.-]+:)?on[\w-]+\s*=|@import|url\s*\((?!\s*[\x22\x27]?#)|\s(?:[\w.-]+:)?(?:href|src)\s*=\s*(?!["\x27]#[\w.-]+["\x27])/i.test(svg)) return false;
+  if ([...svg.matchAll(/\sstyle=(["'])(.*?)\1/gi)].some(([, , value]) =>
+    !['mask-type:alpha','mix-blend-mode:difference'].includes(value))) return false;
   if (typeof DOMParser === 'undefined') return true;
   const xml = new DOMParser().parseFromString(svg,'image/svg+xml');
-  return !xml.querySelector('parsererror') && xml.documentElement.localName === 'svg'
-    && xml.documentElement.namespaceURI === 'http://www.w3.org/2000/svg';
+  if (xml.querySelector('parsererror') || xml.documentElement.localName !== 'svg'
+      || xml.documentElement.namespaceURI !== 'http://www.w3.org/2000/svg') return false;
+  return [...xml.getElementsByTagName('*')].every(element => [...element.attributes].every(attr => {
+    if (/^on/i.test(attr.localName)) return false;
+    if (['href','src'].includes(attr.localName)) return /^#[\w.-]+$/.test(attr.value);
+    if (attr.localName === 'style') return ['mask-type:alpha','mix-blend-mode:difference'].includes(attr.value);
+    return !/url\s*\((?!\s*["']?#)|@import/i.test(attr.value);
+  }));
 }

@@ -96,7 +96,7 @@ export function AvatarEditor({ current, name, save, dismiss }) {
         value = {kind:'dicebear',style,seed:picked,color,dataUrl:'data:image/svg+xml,'+encodeURIComponent(markup)};
       }
       if (!controller.signal.aborted && save({...value,updatedAt:new Date().toISOString()})) dismiss();
-    } catch (failure) { if (!controller.signal.aborted) setError(failure.message || 'Coba lagi atau gunakan inisial.'); }
+    } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof TypeError ? 'Koneksi belum tersedia. Coba lagi atau gunakan inisial.' : failure.message || 'Coba lagi atau gunakan inisial.'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
   function move(event) {

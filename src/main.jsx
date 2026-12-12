@@ -151,7 +151,7 @@ function App() {
     const next = { ...prefsRef.current, ...patch };
     prefsRef.current = next;
     setUi(next);
-    writeUi(preferenceKey, next);
+    if(!writeUi(preferenceKey, next)) notify('Preferensi berlaku selama sesi ini. Ruang penyimpanan tidak tersedia.');
   }
 
   function updateAvatar(value) {

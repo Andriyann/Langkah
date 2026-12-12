@@ -36,7 +36,7 @@ export function readUi(key, fallback = defaults) {
 }
 
 export function writeUi(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* In-memory settings still apply. */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
 export function chooseTip({ seen, date, hour, streak, financial, loanDue = false, surprise = false, random = Math.random }) {

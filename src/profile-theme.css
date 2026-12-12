@@ -211,3 +211,10 @@ button:hover > .profile-avatar, button:focus-visible > .profile-avatar { transfo
 .profile-tour-panel p { margin-block: 6px 12px; }
 .profile-tour-panel .button, .profile-tour-launch { min-height: 44px; }
 [data-profile-tour] { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.profile-fields summary, .profile-fields input[type=range], .profile-reminder .button { min-height: 44px; }
+.profile-reminder { margin-bottom: 12px; }
+.profile-reminder .transaction-choices { margin-top: 8px; }
+:root.quiet-motion::view-transition-old(root), :root.quiet-motion::view-transition-new(root) { animation: none; }
+@media(prefers-reduced-motion:reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
