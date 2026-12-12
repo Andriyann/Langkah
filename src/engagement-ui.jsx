@@ -1,7 +1,7 @@
+import { ProfileHelp } from './profile-help';
 import { ReminderSettings } from './profile-reminder-ui';
 import { ProfileIdentity, ProfileTheme } from './profile-ui';
 import { IconBadge } from './icons';
-import { InstallApp } from './pwa';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Award, BookmarkPlus, Download, Flame, Leaf, Pause, Play, Target, Trophy, X } from 'lucide-react';
 import { formatDate, money } from './model';
@@ -159,7 +159,6 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
     <ProfileIdentity {...{prefs,setPrefs,notify}} {...profileProps}/>
     <ProfileTheme {...{prefs,setPrefs,state,setSection,notify}}/>
     <ReminderSettings {...{prefs,setPrefs,notify}}/>
-    <InstallApp prefs={prefs} setPrefs={setPrefs}/>
     <Card><h2 className="themed-heading"><IconBadge name="Palette" tone="info" size={16}/>Tampilan dan interaksi</h2>
       {settingRows.map(([key, label, detail]) => <label className="setting-row" key={key}>
         <span><strong>{label}</strong><small>{detail}</small></span>
@@ -176,6 +175,7 @@ export function SettingsPage({ state, date, prefs, setPrefs, setSection, openBac
       <p>Mata uang · Rupiah (IDR)</p><small>{state.finance.wallets.length ? 'Nominal dompet tercatat dalam rupiah.' : 'Langkah mencatat nominal dalam rupiah.'}</small>
       <p>Bahasa · Indonesia <span className="tag">Bahasa lain segera</span></p>
     </form></Card>
+    <ProfileHelp {...{prefs,setPrefs}} startTour={profileProps.startTour}/>
     <Card><h2 className="themed-heading"><IconBadge name="DatabaseBackup" tone="asset" size={16}/>Data Langkah</h2><p className="muted">Ekspor atau pulihkan cadangan, muat data contoh, atau kosongkan data.</p>
       <button className="button quiet settings-save" onClick={openBackup}><Download size={16}/>Cadangan data</button></Card>
     {accountControls && <Card><h2 className="themed-heading"><IconBadge name="KeyRound" tone="wallet" size={16}/>Akun</h2><div className="settings-account">{accountControls}</div></Card>}

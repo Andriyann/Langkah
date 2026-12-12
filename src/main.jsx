@@ -1,3 +1,4 @@
+import { ProfileTour } from './profile-help';
 import { ActiveReminder } from './profile-reminder-ui';
 import { Avatar } from './profile-avatar';
 import { AvatarEditor, ProfileNames } from './profile-ui';
@@ -139,6 +140,7 @@ function App() {
   const [dialog, setDialog] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [storageBlocked, setStorageBlocked] = useState(false);
+  const [tourOpen,setTourOpen]=useState(false);
   const [more, setMore] = useState(false);
   const [notices, setNotices] = useState(() => loaded.warning ? [{ id: uid(), message: loaded.warning }] : []);
   const [date, setDate] = useState(today);
@@ -642,12 +644,15 @@ function App() {
         <ActiveReminder {...{prefs,setPrefs,state}} open={openReminder} visible={tab===0 || tab===3}/>
         <Page {...{ state, date, financial, goal, counts, edit, update, toggle, remove, setSection, opening, tunas, badges, newlyUnlocked, acknowledgeBadge, startFocus, prefs, setPrefs, openBackup, notify, addQuickStep, recordTransaction, financeWorkspace, recordAllocation, goPage, showWealth, financeTab, setFinanceTab, goalFlash }}
           downloadCsv={(content, name) => downloadFile(content, 'text/csv;charset=utf-8', name)}
-          exportBackup={exportProfileBackup}
+          exportBackup={exportProfileBackup} startTour={()=>setTourOpen(true)}
           streak={streak} avatar={profileAvatar.avatar} avatarInvalid={profileAvatar.invalid} {...{openAvatar,updateAvatar}}
           profileAccount={{email:account,owner:isOwner}}
           accountControls={account || isOwner ? accountActions('button quiet') : null}/>
       </div>
     </main>
+    {tourOpen && <ProfileTour navigate={(index,kind)=>{if(kind)setFinanceTab(kind);selectTab(index);}} close={()=>{
+      setTourOpen(false);selectTab(7);requestAnimationFrame(()=>document.querySelector('.profile-tour-launch')?.focus());
+    }}/>}
     {more && <Dialog close={() => setMore(false)} config={{
       title: 'Lainnya', sheet: true, content: dismiss => <div className="sheet-menu">
         {secondary.map(index => menuButton(index, () => dismiss(() => selectTab(index)), 'button quiet'))}

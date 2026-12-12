@@ -204,3 +204,10 @@ button:hover > .profile-avatar, button:focus-visible > .profile-avatar { transfo
   --tunas-shoot: color-mix(in srgb, var(--lime) 85%, white);
   --tunas-stroke: var(--lime-text);
 }
+
+.profile-tour-panel { position: fixed; z-index: 20; inset: auto 16px max(92px,env(safe-area-inset-bottom)) auto;
+  width: min(360px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--border-control);
+  padding: 16px; border-radius: 16px; box-shadow: var(--shadow-raised); }
+.profile-tour-panel p { margin-block: 6px 12px; }
+.profile-tour-panel .button, .profile-tour-launch { min-height: 44px; }
+[data-profile-tour] { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
