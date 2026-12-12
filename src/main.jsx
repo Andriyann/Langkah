@@ -1,3 +1,4 @@
+import { applyProfileTheme } from './profile';
 import { dueLoans } from './loan-payment-ui';
 import { preserveMigration } from './loan-migration';
 import { InstallApp, PwaUpdate } from './pwa';
@@ -16,11 +17,16 @@ import { AllocationFlow } from './finance-motion-ui';
 import { allocationPath, completedGoals } from './finance-motion';
 import { Celebration, FocusTimer, SettingsPage, Tunas } from './engagement-ui';
 import './styles.css';
+import './profile-theme.css';
 
 const { account, owner } = document.body.dataset;
 const isOwner = owner === 'true';
 const storageKey = `langkah.v1.${account || 'preview'}`;
 const preferenceKey = uiKey(account);
+const initialPrefs = readUi(preferenceKey);
+let legacyDark = false;
+try { legacyDark = JSON.parse(localStorage.getItem(storageKey) ?? (isOwner ? localStorage.getItem('langkah.v1') : null))?.dark === true; } catch {}
+applyProfileTheme(initialPrefs,legacyDark);
 const navigation = [
   ['Hari ini', House, TodayPage], ['Impian', Flag, DreamsPage], ['Langkah', Footprints, StepsPage],
   ['Keuangan', CircleDollarSign, FinancePage], ['Simulasi', ChartNoAxesCombined, SimulationPage],
@@ -203,8 +209,12 @@ function App() {
   }, [loaded]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', state.dark);
-  }, [state.dark]);
+    const query = matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => applyProfileTheme(prefs,state.dark);
+    apply();
+    query.addEventListener('change',apply);
+    return () => query.removeEventListener('change',apply);
+  }, [state.dark,prefs.theme,prefs.appearance]);
 
   useEffect(() => {
     if (!moveFocus.current) return;

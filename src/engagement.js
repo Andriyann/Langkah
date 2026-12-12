@@ -1,10 +1,11 @@
+import { decodeProfile, profileDefaults } from './profile.js';
 import { loanPrincipalAt } from './loan-model.js';
 import { paymentPlan } from './loan-payment.js';
 import { activity, addDays, dayCount, finances, isDate } from './model.js';
 import { surprises, tips } from './tips.js';
 
 export const uiKey = account => `langkah.ui.${account || 'preview'}`;
-const defaults = { quiet: false, vibration: false, sound: false, seenTips: {}, lastIntro: '', lastWalletId: '' };
+const defaults = { ...profileDefaults, quiet: false, vibration: false, sound: false, seenTips: {}, lastIntro: '', lastWalletId: '' };
 const validTipIds = new Set([...tips, ...surprises].map(tip => tip.id));
 
 function decode(raw) {
@@ -12,6 +13,7 @@ function decode(raw) {
   const value = JSON.parse(raw);
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return {
+    ...decodeProfile(value),
     quiet: value.quiet === true,
     loanPriority: ['scheduled','avalanche','snowball'].includes(value.loanPriority) ? value.loanPriority : undefined,
     reserveLoanBudget: value.reserveLoanBudget === true,
