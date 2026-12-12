@@ -58,7 +58,7 @@ export function useMobile() {
 
 function WalletIcon({ wallet }) {
   const brand = walletBrand(wallet.kind, wallet.name);
-  if (brand) return <span className="wallet-brand" aria-hidden="true">{brand[1].replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase()}</span>;
+  if (brand) return <span className="wallet-brand" aria-hidden="true"><img src={`/wallet-logos/${brand[0]}.svg`} alt=""/></span>;
   return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet' }[wallet.kind]} tone="wallet"/>;
 }
 
