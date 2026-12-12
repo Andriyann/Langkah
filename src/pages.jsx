@@ -291,7 +291,7 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
       workspace={financeWorkspace} record={recordTransaction} initialView={transactionView} viewLoan={viewLoan}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date, prefs, setPrefs }} workspace={financeWorkspace}/>}
     {tab === 'Tujuan & Aset' && <WealthPage {...{ state, financial, date, recordAllocation, goPage, goalFlash }} mainPlan={goal} workspace={financeWorkspace}/>}
-    {tab === 'Utang & Piutang' && <LoanPage initialLoanId={loanView} finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>}
+    {tab === 'Utang & Piutang' && <LoanPage priority={prefs?.loanPriority} setPriority={value => setPrefs({loanPriority:value})} initialLoanId={loanView} finance={state.finance} {...{ date, financial }} workspace={financeWorkspace}/>}
     {tab === 'Laporan' && <ReportPage {...{ state, financial, date, downloadCsv, exportBackup }}/>}
   </div>;
 }

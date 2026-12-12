@@ -1,3 +1,4 @@
+import { LoanStrategy } from './loan-strategy-ui';
 import { paymentPlan } from './loan-payment';
 import { downloadLoanCalendar, LoanCollection, openLoanPayment } from './loan-payment-ui';
 import { useEffect, useState } from 'react';
@@ -146,7 +147,7 @@ function LoanDetail({ record, finance, date, financial, workspace }) {
   </div>;
 }
 
-export function LoanPage({ finance, date, financial, workspace, initialLoanId }) {
+export function LoanPage({ finance, date, financial, workspace, initialLoanId, priority, setPriority }) {
   const mobile = useMobile();
   const [view, setView] = useState(() => {
     const loan = finance.loans.find(item => item.id === initialLoanId);
@@ -155,7 +156,7 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId })
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [personId, setPersonId] = useState('');
-  const [order, setOrder] = useState('due');
+  const [order, setOrder] = useState(priority ? 'priority' : 'due');
   const [selection, select] = useState(initialLoanId || '');
   const people = new Map(finance.counterparties.map(item => [item.id,item.name]));
   const records = finance.loans.filter(loan => loan.startedOn <= date).map(loan => {
@@ -170,7 +171,11 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId })
     && (!personId || personId === item.loan.counterpartyId)
     && (!filter || (filter === 'late' ? item.due < date : item.due >= date && item.due <= addDays(date,7)))
     && (item.loan.title + ' ' + item.person).toLocaleLowerCase('id-ID').includes(search.trim().toLocaleLowerCase('id-ID')))
-    .sort((a,b) => order === 'balance' ? b.remaining - a.remaining : order === 'recent'
+    .sort((a,b) => order === 'priority' && view === 'debt' && priority === 'avalanche'
+      ? b.terms.annualBps - a.terms.annualBps || a.due.localeCompare(b.due) || a.loan.id.localeCompare(b.loan.id)
+      : order === 'priority' && view === 'debt' && priority === 'snowball'
+      ? a.remaining - b.remaining || a.due.localeCompare(b.due) || a.loan.id.localeCompare(b.loan.id)
+      : order === 'balance' ? b.remaining - a.remaining : order === 'recent'
       ? b.loan.startedOn.localeCompare(a.loan.startedOn) : a.due.localeCompare(b.due));
   const detail = visible.find(item => item.loan.id === selection) || visible[0];
   const add = direction => createLoan(workspace, finance, date, financial.wallets, direction);
@@ -199,7 +204,7 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId })
     <div className="transaction-editor-top">
       <Field label="Cari orang atau pinjaman" type="search" value={search} onChange={event => setSearch(event.target.value)}/>
       <Select label="Urutkan" value={order} onChange={event => setOrder(event.target.value)}
-        options={[[ 'due','Jatuh tempo' ],[ 'balance','Sisa terbesar' ],[ 'recent','Terbaru' ]]}/>
+        options={[[ 'priority','Prioritas strategi' ],[ 'due','Jatuh tempo' ],[ 'balance','Sisa terbesar' ],[ 'recent','Terbaru' ]]}/>
     </div>
     {!!people.size && <Select label="Orang" value={personId} onChange={event => setPersonId(event.target.value)}
       options={[[ '', 'Semua orang' ], ...people]}/>}
@@ -207,6 +212,9 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId })
       {[['week','Jatuh tempo 7 hari'],['late','Terlambat']].map(([value,label]) =>
         <button key={value} type="button" className="transaction-chip" aria-pressed={filter === value}
           onClick={() => setFilter(filter === value ? '' : value)}>{label}</button>)}</div>}
+    {view === 'debt' && <LoanStrategy {...{ finance,date,priority }} notify={workspace.notify} setPriority={value => {
+      setPriority(value); setOrder('priority');
+    }}/>}
     <div className="two-col">
       <Card>{visible.length ? <ul className="finance-rows">{visible.map(item => <li key={item.loan.id}>
         <button className="finance-row" type="button" aria-pressed={!mobile && detail?.loan.id === item.loan.id} onClick={() => show(item)}>

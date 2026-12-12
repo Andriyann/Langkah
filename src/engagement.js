@@ -13,6 +13,7 @@ function decode(raw) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return {
     quiet: value.quiet === true,
+    loanPriority: ['scheduled','avalanche','snowball'].includes(value.loanPriority) ? value.loanPriority : undefined,
     reserveLoanBudget: value.reserveLoanBudget === true,
     installDismissed: value.installDismissed === true,
     vibration: value.vibration === true,

@@ -114,3 +114,26 @@ assert.ok(csv.includes('Pembayaran pokok · Keluar'));
 assert.ok(!csv.includes('628123456789'));
 assert.ok(JSON.stringify(readBackup({...fixture,finance:after})).includes('628123456789'));
 console.log('✓ Ringkasan pinjaman, filter transaksi, arah kas, serta privasi CSV dan round-trip JSON.');
+
+const { prioritizeLoans, simulateLoans, strategyDebts } = await import('../src/loan-strategy.js');
+const strategies = strategyDebts(fixture.finance,date);
+assert.deepEqual(prioritizeLoans(strategies,'avalanche').map(loan=>loan.id),['bank','friend']);
+assert.deepEqual(prioritizeLoans(strategies,'snowball').map(loan=>loan.id),['friend','bank']);
+const baselinePlan = simulateLoans(strategies,date,0,'scheduled');
+const avalanche = simulateLoans(strategies,date,120000,'avalanche');
+const snowball = simulateLoans(strategies,date,120000,'snowball');
+assert.equal(baselinePlan.interest,144000);
+assert.ok(avalanche.months < baselinePlan.months);
+assert.ok(avalanche.interest < baselinePlan.interest);
+assert.ok(snowball.months < baselinePlan.months);
+const overlapping = strategies.map(loan => loan.id === 'friend' ? { ...loan,
+  installments: [{due:'2027-12-12',principal:loan.balance,interest:0,total:loan.balance}] } : loan);
+assert.notDeepEqual(simulateLoans(overlapping,date,120000,'avalanche'),simulateLoans(overlapping,date,120000,'snowball'));
+for (const result of [baselinePlan,avalanche,snowball]) {
+  assert.equal(result.points.at(-1).balance,0);
+  assert.ok(result.points.every((point,i)=>!i || point.date >= result.points[i-1].date && point.balance <= result.points[i-1].balance));
+}
+assert.equal(simulateLoans([],date,0,'scheduled').months,0);
+assert.throws(()=>simulateLoans(strategies,date,-1,'snowball'),/rupiah bulat/);
+assert.equal(strategies[0].balance,2400000);
+console.log('✓ Simulator: bunga dasar, prioritas avalanche/snowball, tanggal dan sisa, tanpa mutasi data.');
