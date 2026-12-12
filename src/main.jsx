@@ -517,8 +517,8 @@ function App() {
       if (event) setAllocationFlow(event);
     }
   };
-  const recordTransaction = entry => openTransactionEditor(financeWorkspace,
-    current.current, today(), prefsRef.current.lastWalletId, entry);
+  const recordTransaction = (entry, draft) => openTransactionEditor(financeWorkspace,
+    current.current, today(), prefsRef.current.lastWalletId, entry, draft);
   useEffect(() => {
     const url = new URL(location.href);
     let action = url.searchParams.get('aksi');

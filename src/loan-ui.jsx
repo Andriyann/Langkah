@@ -1,3 +1,5 @@
+import { creditLiability } from './loan-report';
+import { isCreditWallet } from './finance-model.js';
 import { safeLoanNumber } from './loan-schedule';
 import { LoanStrategy } from './loan-strategy-ui';
 import { paymentPlan } from './loan-payment';
@@ -24,7 +26,7 @@ function LoanFields({ finance, date, direction, balances }) {
   const [side, setSide] = useState(direction);
   const [prior, setPrior] = useState(false);
   const [amount, setAmount] = useState(0);
-  const [walletId, setWalletId] = useState(finance.wallets.find(item => !item.archivedOn)?.id || '');
+  const [walletId, setWalletId] = useState(finance.wallets.find(item => !item.archivedOn && !isCreditWallet(item))?.id || '');
   const [terms, setTerms] = useState({ startedOn: date, firstDue: addMonths(date, 1), scheme: 'none',
     months: '1', day: date.slice(-2), rate: '', installment: '' });
   const change = key => event => setTerms(previous => ({ ...previous, [key]: event.target.value }));
@@ -45,7 +47,7 @@ function LoanFields({ finance, date, direction, balances }) {
       onChange={event => setPrior(event.target.checked)}/></label>
     {!prior && <Select label={side === 'debt' ? 'Dompet penerima' : 'Dompet asal'} name="walletId" required value={walletId}
       onChange={event => setWalletId(event.target.value)} options={[[ '', 'Pilih dompet' ], ...finance.wallets
-        .filter(item => !item.archivedOn).map(item => [item.id,item.name])]}/>}
+        .filter(item => !item.archivedOn && !isCreditWallet(item)).map(item => [item.id,item.name])]}/>}
     <div className="transaction-editor-top">
       <Field label="Tanggal mulai" name="startedOn" type="date" value={terms.startedOn} required onChange={change('startedOn')}/>
       <Field label="Jatuh tempo pertama" name="firstDue" type="date" min={terms.startedOn} value={terms.firstDue} required onChange={change('firstDue')}/>
@@ -105,7 +107,7 @@ function createLoan(workspace, finance, date, balances, direction) {
           id: uid(), type: 'loan', loanId, loanEventId: uid(), loanRole: 'disbursement', amount, date: form.startedOn,
           createdAt: new Date().toISOString(), walletId: form.walletId, note: loan.title, tags: []
         }];
-        if (!form.prior && !current.wallets.some(item => item.id === form.walletId && !item.archivedOn)) {
+        if (!form.prior && !current.wallets.some(item => item.id === form.walletId && !item.archivedOn && !isCreditWallet(item))) {
           throw new Error('Pilih dompet yang masih aktif.');
         }
         return { ...current, loans: [...current.loans, loan], counterparties: [
@@ -206,7 +208,8 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId, p
     return { loan, ...plan, due, status: statusFor(plan.remaining,due,date), person: people.get(loan.counterpartyId) };
   });
   const total = direction => records.filter(item => item.loan.direction === direction).reduce((sum,item) => sum + item.remaining, 0);
-  const debts = total('debt'), receivables = total('receivable');
+  const credit = creditLiability(finance,financial.wallets);
+  const debts = safeLoanNumber(BigInt(total('debt')) + BigInt(credit)), receivables = total('receivable');
   const upcoming = records.filter(item => item.remaining).sort((a,b) => a.due.localeCompare(b.due))[0];
   const visible = records.filter(item => (!item.loan.archivedOn || item.loan.id === selection) && (view === 'closed' ? !item.remaining : item.remaining && item.loan.direction === view)
     && (!personId || personId === item.loan.counterpartyId)
@@ -235,6 +238,7 @@ export function LoanPage({ finance, date, financial, workspace, initialLoanId, p
         <strong><AnimatedNumber value={view === 'closed' ? receivables - debts : view === 'receivable' ? receivables : debts}/></strong>
       </p><dl className="finance-facts">
         <div><dt>Total utang</dt><dd><AnimatedNumber value={debts}/></dd></div>
+        {credit > 0 && <div><dt>Termasuk kartu kredit dan PayLater</dt><dd>{money(credit)}</dd></div>}
         <div><dt>Total piutang</dt><dd><AnimatedNumber value={receivables}/></dd></div>
         <div><dt>Posisi bersih</dt><dd><AnimatedNumber value={receivables - debts}/></dd></div>
         <div><dt>Jatuh tempo berikutnya</dt><dd>{upcoming ? formatDate(upcoming.due) : '—'}</dd></div>

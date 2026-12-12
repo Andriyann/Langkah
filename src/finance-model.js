@@ -2,7 +2,8 @@ import { emptyLoans, loanCashIn, validateLoanData } from './loan-model.js';
 import { addDays, addMonths, dayCount, isDate } from './dates.js';
 
 export const MAIN_GOAL_ID = 'main-goal';
-export const WALLET_KINDS = ['bank', 'ewallet', 'cash', 'other'];
+export const WALLET_KINDS = ['bank', 'ewallet', 'cash', 'other', 'credit', 'paylater'];
+export const isCreditWallet = wallet => wallet?.kind === 'credit' || wallet?.kind === 'paylater';
 export const WALLET_COLORS = ['forest', 'lime', 'blue', 'violet', 'amber', 'rose', 'slate'];
 export const ASSET_KINDS = ['term-savings', 'gold', 'securities', 'emergency', 'business-capital', 'property', 'other'];
 export const CATEGORY_ICONS = ['wallet', 'shopping', 'home', 'heart', 'book', 'coffee', 'gift', 'transport', 'target', 'leaf', 'income', 'other'];
@@ -290,7 +291,7 @@ export function summarizeFinance(finance, date) {
     dayCount(previous.start, day) <= elapsed).map(([, item]) => item.wants)) : 0;
   return {
     wallets, goals, assets, months, periods, firstMainAllocation, mainAllocated,
-    walletTotal: sumValues(wallets.values()), assetValueTotal: sumValues([...assets.values()].map(asset => asset.value)),
+    walletTotal: sumValues(finance.wallets.filter(wallet => !isCreditWallet(wallet)).map(wallet => wallets.get(wallet.id))), assetValueTotal: sumValues([...assets.values()].map(asset => asset.value)),
     currentPeriod: current, previousPeriod: previous, period, budget: summarizeBudget(finance, current, date, period),
     income: period.income, expense: period.expense, saved: period.allocated, rate: savingsRate(period.income, period.allocated),
     currentConsumption: period.wants, lastConsumption,
@@ -311,7 +312,7 @@ export function validateFinance(finance) {
     && (!Object.hasOwn(finance, 'legacyArchive') || hasOnly(finance.legacyArchive, ['goals', 'balances'])), 'struktur');
   expect(unique(finance.wallets, 'id', item => hasOnly(item, walletFields)
     && requiredText(item.name) && WALLET_KINDS.includes(item.kind) && WALLET_COLORS.includes(item.color)
-    && Number.isSafeInteger(item.openingBalance) && unsigned(item.sortOrder)
+    && Number.isSafeInteger(item.openingBalance) && (!isCreditWallet(item) || item.openingBalance <= 0) && unsigned(item.sortOrder)
     && archiveDate(item.lastReconciledOn) && archiveDate(item.archivedOn)), 'dompet');
   expect(unique(finance.categories, 'id', item => hasOnly(item, ['id', 'name', 'role', 'defaultShareBps', 'archivedOn'])
     && item.id === item.role && permanentCategories.some(([role]) => role === item.role)
@@ -365,6 +366,7 @@ export function validateFinance(finance) {
       || new Set(item.tags).size !== item.tags.length
       || (subcategoryId !== undefined && !subcategories.has(subcategoryId))) return false;
     const role = categories.get(subcategories.get(subcategoryId)?.categoryId)?.role;
+    if (isCreditWallet(wallets.get(item.walletId)) && (type !== 'expense' || item.loanEventId !== undefined)) return false;
     if (type === 'loan') return !role && hasOnly(item, [...txFields, 'loanId', 'loanEventId', 'loanRole'])
       && ['disbursement', 'payment'].includes(item.loanRole);
     if (['income', 'expense'].includes(type) && item.loanEventId !== undefined) {
@@ -382,6 +384,19 @@ export function validateFinance(finance) {
   }), 'transaksi');
 
   const loanIndex = validateLoanData(finance);
+  const creditBalances = new Map(finance.wallets.filter(isCreditWallet).map(wallet => [wallet.id, BigInt(wallet.openingBalance)]));
+  if (creditBalances.size) {
+    const ordered = [...finance.transactions].sort((a,b) => a.date.localeCompare(b.date)
+      || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    for (const entry of ordered) {
+      if (creditBalances.has(entry.walletId)) creditBalances.set(entry.walletId, creditBalances.get(entry.walletId) - BigInt(entry.amount));
+      if (entry.type === 'transfer' && creditBalances.has(entry.toWalletId)) {
+        const balance = creditBalances.get(entry.toWalletId) + BigInt(entry.amount);
+        expect(balance <= 0n, 'pembayaran melebihi tagihan kredit');
+        creditBalances.set(entry.toWalletId, balance);
+      }
+    }
+  }
 
   // Validate directional sums before any date-filtered read can exceed safe integer precision.
   const credit = new Map(), debit = new Map(), totals = new Map();
@@ -403,6 +418,10 @@ export function validateFinance(finance) {
   }
   checked((totals.get('expense') || 0) + (totals.get('allocation') || 0));
   sumValues(finance.wallets.map(wallet => checked(Math.max(0, wallet.openingBalance + (credit.get(wallet.id) || 0)))));
+  const minimumCredit = sumValues(finance.wallets.filter(isCreditWallet)
+    .map(wallet => checked(-wallet.openingBalance + (debit.get(wallet.id) || 0))));
+  checked(minimumCredit + sumValues(finance.loans.map(loan => loan.openingPrincipal))
+    + sumValues(finance.transactions.filter(row => row.type === 'loan' && row.loanRole === 'disbursement').map(row => row.amount)));
   sumValues(finance.wallets.map(wallet => checked(Math.min(0, wallet.openingBalance - (debit.get(wallet.id) || 0)))));
   sumValues(finance.assets.map(asset => {
     const entries = (assetAllocations.get(asset.id) || []).sort((a, b) => a.date.localeCompare(b.date));

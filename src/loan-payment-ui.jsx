@@ -1,3 +1,4 @@
+import { isCreditWallet } from './finance-model.js';
 import { useState } from 'react';
 import { addDays, formatDate, money, uid } from './model';
 import { IconBadge } from './icons';
@@ -8,7 +9,7 @@ function PaymentFields({ record, finance, balances, date, lastWalletId }) {
   const { loan, remaining } = record;
   const next = paymentPlan(finance,loan,date).next;
   const incoming = loan.direction === 'receivable';
-  const wallets = finance.wallets.filter(item => !item.archivedOn);
+  const wallets = finance.wallets.filter(item => !item.archivedOn && !isCreditWallet(item));
   const [wallet, setWallet] = useState((wallets.find(item => item.id === lastWalletId) || wallets[0])?.id || '');
   const [parts, setParts] = useState({principal:next?.principal || remaining,interest:next?.interest || 0,fee:0,penalty:0});
   const [version, refresh] = useState(0);
@@ -45,7 +46,7 @@ function PaymentFields({ record, finance, balances, date, lastWalletId }) {
 }
 
 export function openLoanPayment(workspace, record, finance, balances, date) {
-  if (!finance.wallets.some(item => !item.archivedOn)) {
+  if (!finance.wallets.some(item => !item.archivedOn && !isCreditWallet(item))) {
     workspace.notify('Tambahkan dompet aktif sebelum mencatat pembayaran.');
     return;
   }

@@ -286,7 +286,7 @@ export function FinancePage({ state, financial, date, goal, financeWorkspace, re
     <FinanceNavigation value={tab} select={menu} record={recordTransaction} dueCount={dueLoans(state.finance,date).length}/>
     {tab === 'Ringkasan' && <FinanceOverview {...{ state, financial, date, goal, viewTransactions, viewLoan }}
       viewEntry={entry => viewTransactions(entry.date, entry.id)} viewWealth={() => setTab('Tujuan & Aset')} goalFlash={goalFlash} viewWallets={() => setTab('Dompet')} viewBudget={() => setTab('Budget')}/>}
-    {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace}/>}
+    {tab === 'Dompet' && <WalletPage finance={state.finance} {...{ financial, date }} workspace={financeWorkspace} record={recordTransaction}/>}
     {tab === 'Transaksi' && <TransactionsPage finance={state.finance} profile={state.profile} financial={financial}
       workspace={financeWorkspace} record={recordTransaction} initialView={transactionView} viewLoan={viewLoan}/>}
     {tab === 'Budget' && <BudgetPage {...{ state, financial, date, prefs, setPrefs }} workspace={financeWorkspace}/>}

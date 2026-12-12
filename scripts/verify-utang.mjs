@@ -137,3 +137,30 @@ assert.equal(simulateLoans([],date,0,'scheduled').months,0);
 assert.throws(()=>simulateLoans(strategies,date,-1,'snowball'),/rupiah bulat/);
 assert.equal(strategies[0].balance,2400000);
 console.log('✓ Simulator: bunga dasar, prioritas avalanche/snowball, tanggal dan sisa, tanpa mutasi data.');
+
+const { saveWallet, saveTransaction } = await import('../src/finance-actions.js');
+const { creditLiability } = await import('../src/loan-report.js');
+for (const kind of ['credit','paylater']) {
+  const card = saveWallet(baseline.finance,{kind,name:'Kredit contoh',color:'forest',openingBalance:-50000},undefined,'card');
+  const summary = summarizeFinance(card,date);
+  assert.equal(summary.walletTotal,totals.walletTotal);
+  assert.equal(creditLiability(card,summary.wallets),50000);
+  const entry = {date,note:'Belanja kredit',tags:[],type:'expense',walletId:'card',amount:120000,subcategoryId:'necessities'};
+  const expense = saveTransaction(card,entry,undefined,{id:'credit-expense',createdAt:date+'T10:00:00.000Z'});
+  const expenseTotals = summarizeFinance(expense,date);
+  assert.equal(expenseTotals.expense,totals.expense+120000);
+  assert.equal(expenseTotals.walletTotal,totals.walletTotal);
+  assert.equal(expenseTotals.budget.categories.get('needs').spent,totals.budget.categories.get('needs').spent+120000);
+  const payment = {date,note:'Bayar tagihan',tags:[],type:'transfer',walletId:'operational',toWalletId:'card',amount:170000};
+  const paid = saveTransaction(expense,payment,undefined,{id:'credit-payment',createdAt:date+'T11:00:00.000Z'});
+  const paidTotals = summarizeFinance(paid,date);
+  assert.equal(paidTotals.walletTotal,totals.walletTotal-170000);
+  assert.equal(paidTotals.wallets.get('card'),0);
+  assert.equal(paidTotals.expense,expenseTotals.expense);
+  assert.equal(paidTotals.income,totals.income);
+  assert.deepEqual(readBackup(JSON.parse(JSON.stringify({...baseline,finance:paid}))).finance,paid);
+  const overpaid = {...paid,transactions:paid.transactions.map(row=>row.id==='credit-payment'?{...row,amount:170001}:row)};
+  assert.throws(()=>readBackup({...baseline,finance:overpaid}),/melebihi tagihan/);
+  assert.throws(()=>saveTransaction(card,{...entry,type:'income'},undefined,{id:'bad'}),/hanya bisa/);
+}
+console.log('✓ Kartu kredit dan PayLater: belanja, budget, bayar sekali, saldo kas, cadangan, dan penolakan kelebihan bayar.');

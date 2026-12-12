@@ -73,3 +73,7 @@ Bekukan keluaran ringkasan, laporan dan CSV sebelum menambah fixture baru. Di Ta
 | Skor kesehatan | Pertahankan skor saat ini dan tampilkan rasio cicilan terpisah. |
 | Denda | Catat manual sesuai kejadian. |
 | Kontak | Entitas minimal dengan saran nama, agar pencarian dan penggantian nama konsisten. |
+
+## Tahap 8 — Dompet kredit
+
+Kartu kredit dan PayLater memakai tipe dompet tersendiri. Tagihan awal disimpan sebagai saldo pembuka negatif. Belanja mengurangi saldo kredit dan masuk pengeluaran serta budget pada tanggal belanja. Transfer dari dompet biasa mengurangi saldo dompet asal dan tagihan tanpa menggandakan pengeluaran. Pembayaran yang membuat saldo kredit positif ditolak. Kewajiban kredit masuk posisi utang dan terpisah dari saldo dompet. Jadwal tagihan, bunga otomatis, retur, dan simulator pelunasan kartu terpisah dari cakupan ini. Bunga atau biaya yang sudah tercantum pada tagihan dapat dicatat sebagai pengeluaran kartu.

@@ -1,13 +1,19 @@
+import { isCreditWallet, summarizeFinance } from './finance-model.js';
 import { addDays } from './dates.js';
 import { loanPrincipalAt } from './loan-model.js';
 import { paymentPlan } from './loan-payment.js';
 import { safeLoanNumber } from './loan-schedule.js';
 
 const sum = rows => safeLoanNumber(rows.reduce((total,value) => total + BigInt(value),0n));
-export function loanPosition(finance, date) {
+export function creditLiability(finance, balances) {
+  return sum(finance.wallets.filter(isCreditWallet).map(wallet => Math.max(0,-(balances.get(wallet.id) || 0))));
+}
+export function loanPosition(finance, date, balances) {
   const rows = finance.loans.map(loan => [loan, loanPrincipalAt(finance,loan.id,date)]);
+  const credit = finance.wallets.some(isCreditWallet) ? creditLiability(finance,balances || summarizeFinance(finance,date).wallets) : 0;
   return {
-    debt:sum(rows.filter(([loan])=>loan.direction === 'debt').map(([,amount])=>amount)),
+    credit,
+    debt:sum([credit,...rows.filter(([loan])=>loan.direction === 'debt').map(([,amount])=>amount)]),
     receivable:sum(rows.filter(([loan])=>loan.direction === 'receivable').map(([,amount])=>amount))
   };
 }

@@ -3,7 +3,7 @@ import { IconBadge, BudgetStatus } from './icons';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Target } from 'lucide-react';
 import { addDays, addMonths, formatDate, integer, money } from './model';
-import { MAIN_GOAL_ID, periodFor, shiftPeriod, summarizeFinance } from './finance-model';
+import { isCreditWallet, MAIN_GOAL_ID, periodFor, shiftPeriod, summarizeFinance } from './finance-model';
 import { transactionImpact, transactionLabels } from './finance-actions';
 import { financialHealth, reportFor, reportPeriods, transactionsCsv } from './finance-report';
 import { GoalCompletion } from './finance-motion-ui';
@@ -124,7 +124,7 @@ export function FinanceOverview({ state, date, financial, goal, viewTransactions
         {financial.assetValueTotal > 0 && <p className="muted">Total nilai aset {money(financial.assetValueTotal)}.</p>}
       </Card>
     </div>
-    {finance.loans.length > 0 && <Card><div className="card-heading">
+    {(finance.loans.length > 0 || finance.wallets.some(isCreditWallet)) && <Card><div className="card-heading">
       <h2><IconBadge name="HandCoins" tone="asset"/>Utang &amp; piutang</h2>
       <button className="button quiet" onClick={() => viewLoan()}>Lihat pinjaman</button></div>
       <LoanPositionFigures finance={finance} date={date}/>
@@ -256,6 +256,7 @@ function LoanReport({ finance, period, cutoff, income }) {
   return <Card><h2 className="themed-heading"><IconBadge name="HandCoins" tone="asset"/>Utang &amp; piutang</h2>
     <dl className="finance-facts">
       <div><dt>Sisa utang</dt><dd>{money(result.debt)}</dd></div>
+      {result.credit > 0 && <div><dt>Termasuk kartu kredit dan PayLater</dt><dd>{money(result.credit)}</dd></div>}
       {previous && <div><dt>Perubahan dari periode lalu</dt><dd>{signedMoney(result.debt - previous.debt)}</dd></div>}
       <div><dt>Bunga dibayar</dt><dd>{money(result.paidInterest)}</dd></div>
       <div><dt>Pokok piutang tertagih</dt><dd>{money(result.receivedPrincipal)}</dd></div>
@@ -284,7 +285,7 @@ export function ReportPage({ state, financial, date, downloadCsv, exportBackup }
     downloadCsv(transactionsCsv(state, period, cutoff), `transaksi-${period.start}.csv`);
   }
   return <>
-    {finance.loans.length > 0 && <LoanReport {...{ finance,period,cutoff }} income={snapshot.income}/>}
+    {(finance.loans.length > 0 || finance.wallets.some(isCreditWallet)) && <LoanReport {...{ finance,period,cutoff }} income={snapshot.income}/>}
     <Card className="budget-period">
       <div className="budget-period-nav">
         <button className="button quiet icon-button" aria-label="Periode laporan sebelumnya" disabled={period.start <= finance.periodRules[0].effectiveFrom}

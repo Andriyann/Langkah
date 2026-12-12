@@ -1,3 +1,4 @@
+import { isCreditWallet } from './finance-model.js';
 import { addDays, isDate } from './dates.js';
 import { loanPrincipalAt } from './loan-model.js';
 import { loanSchedule, safeLoanNumber } from './loan-schedule.js';
@@ -23,9 +24,9 @@ export function paymentPlan(finance, loan, date) {
 }
 
 export function addLoanPayment(finance, loanId, input, event) {
-  const loan = finance.loans.find(item => item.id === loanId && !item.archivedOn);
+  const loan = finance.loans.find(item => item.id === loanId && !item.archivedOn && !isCreditWallet(item));
   if (!loan) throw new Error('Pinjaman sudah tidak aktif.');
-  if (!finance.wallets.some(item => item.id === input.walletId && !item.archivedOn)) throw new Error('Pilih dompet aktif.');
+  if (!finance.wallets.some(item => item.id === input.walletId && !item.archivedOn && !isCreditWallet(item))) throw new Error('Pilih dompet aktif.');
   if (!isDate(input.date) || input.date < loan.startedOn) throw new Error('Tanggal pembayaran harus setelah atau sama dengan tanggal mulai.');
   const parts = [input.principal, input.interest, input.fee, input.penalty];
   if (parts.some(amount => !Number.isSafeInteger(amount) || amount < 0) || parts.every(amount => !amount)) {

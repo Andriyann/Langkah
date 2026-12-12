@@ -3,7 +3,7 @@ import { Icon, IconBadge, transactionIcon, transactionTone } from './icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Banknote, ChevronRight, Coins, CreditCard, ListFilter, Plus, Search, Wallet } from 'lucide-react';
 import { addDays, formatDate, integer, isDate, money, uid } from './model';
-import { CATEGORY_ICONS, MAIN_GOAL_ID, summarizeFinance, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
+import { CATEGORY_ICONS, isCreditWallet, MAIN_GOAL_ID, summarizeFinance, TRANSACTION_TYPES, WALLET_COLORS, WALLET_KINDS } from './finance-model';
 import {
   deleteWallet, filteredTransactions, linkedDestination, moveWalletHistory, moveWalletOrder, needsReconciliation,
   orderedWallets, reconcileWallet, saveTransaction, saveWallet, setWalletArchived, transactionImpact,
@@ -59,7 +59,7 @@ export function useMobile() {
 function WalletIcon({ wallet }) {
   const brand = walletBrand(wallet.kind, wallet.name);
   if (brand) return <span className="wallet-brand" aria-hidden="true"><img src={`/wallet-logos/${brand[0]}.svg`} alt=""/></span>;
-  return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet' }[wallet.kind]} tone="wallet"/>;
+  return <IconBadge name={{ bank: 'Landmark', ewallet: 'Smartphone', cash: 'Banknote', other: 'Wallet', credit:'CreditCard', paylater:'CalendarClock' }[wallet.kind]} tone="wallet"/>;
 }
 
 function WalletIdentityFields({ wallet }) {
@@ -80,6 +80,9 @@ function WalletIdentityFields({ wallet }) {
         }}/>
     </div>}
     <Field label="Nama dompet" name="name" maxLength={80} value={name} onChange={event => setName(event.target.value)} required/>
+    <MoneyField key={isCreditWallet({kind}) ? 'credit' : 'cash'} label={isCreditWallet({kind}) ? 'Tagihan awal (Rp)' : 'Saldo awal (Rp)'}
+      name="opening" initial={isCreditWallet({kind}) ? Math.max(0,-(wallet?.openingBalance || 0)) : wallet?.openingBalance} signed={!isCreditWallet({kind})}/>
+    {isCreditWallet({kind}) && <small>Isi tagihan yang sudah ada. Belanja baru dicatat sebagai pengeluaran, pembayaran sebagai transfer ke dompet ini.</small>}
   </>;
 }
 
@@ -89,10 +92,9 @@ export function openWalletEditor(workspace, wallet) {
     content: <>
       <WalletIdentityFields wallet={wallet}/>
       <Select label="Warna" name="color" options={WALLET_COLORS.map(color => [color, colorLabels[color]])} defaultValue={wallet?.color || 'forest'}/>
-      <MoneyField label="Saldo awal (Rp)" name="opening" initial={wallet?.openingBalance} signed/>
     </>,
     save: form => workspace.change(finance => saveWallet(finance, {
-      ...form, openingBalance: validAmount(form.opening || '0')
+      ...form, openingBalance: (isCreditWallet(form) ? -1 : 1) * validAmount(form.opening || '0')
     }, wallet, uid()), wallet ? 'Dompet diperbarui.' : 'Dompet ditambahkan.')
   });
 }
@@ -120,7 +122,7 @@ function openReconciliation(workspace, wallet, balance, date) {
 function WalletRemoval({ wallet, finance, financial }) {
   const [strategy, setStrategy] = useState('archive');
   const [targetId, setTargetId] = useState('');
-  const validTargets = orderedWallets(finance.wallets.filter(item => active(item) && item.id !== wallet.id));
+  const validTargets = isCreditWallet(wallet) ? [] : orderedWallets(finance.wallets.filter(item => active(item) && !isCreditWallet(item) && item.id !== wallet.id));
   const related = walletReferences(finance, wallet.id);
   const target = validTargets.find(item => item.id === targetId);
   const collision = target && related.some(tx => tx.type === 'transfer' && (tx.walletId === target.id || tx.toWalletId === target.id));
@@ -158,19 +160,24 @@ function requestWalletRemoval(workspace, finance, financial, wallet, date) {
 
 function WalletDetail({ wallet, group, financial, date, actions }) {
   const balance = financial.wallets.get(wallet.id);
+  const credit = isCreditWallet(wallet);
   const needsCheck = needsReconciliation(wallet, date);
   const position = group.findIndex(item => item.id === wallet.id);
   return <div className="finance-detail">
     <div className="finance-heading"><WalletIcon wallet={wallet}/><div><h2>{wallet.name}</h2><small>{walletLabels[wallet.kind]}</small></div></div>
-    <div><p className="muted">Saldo saat ini</p><strong className="finance-detail-amount">{money(balance)}</strong>
-      {balance < 0 && <small className="wallet-negative">Saldo tercatat negatif. Periksa transaksi atau cocokkan saldo dompet.</small>}</div>
+    <div><p className="muted">{credit ? 'Tagihan saat ini' : 'Saldo saat ini'}</p><strong className="finance-detail-amount">{money(credit ? -balance : balance)}</strong>
+      {!credit && balance < 0 && <small className="wallet-negative">Saldo tercatat negatif. Periksa transaksi atau cocokkan saldo dompet.</small>}</div>
     {active(wallet) ? <>
-      <div className="wallet-check" data-needs-check={needsCheck}>
+      {credit ? <div className="wallet-check">
+        <IconBadge name="CreditCard" tone="warning"/><div><strong>{balance < 0 ? 'Tagihan terbuka' : 'Tidak ada tagihan'}</strong>
+          <small>Belanja baru menambah tagihan.</small></div>
+        {balance < 0 && <button className="button primary" onClick={() => actions.pay(wallet, -balance)}>Bayar tagihan</button>}
+      </div> : <div className="wallet-check" data-needs-check={needsCheck}>
         <IconBadge name={needsCheck ? 'AlertTriangle' : 'CheckCircle2'} tone={needsCheck ? 'warning' : 'income'}/>
         <div><strong>{needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Saldo sesuai'}</strong>
           <small>{wallet.lastReconciledOn === date ? 'Terakhir dicek hari ini' : wallet.lastReconciledOn ? formatDate(wallet.lastReconciledOn, shortDate) : 'Belum pernah dicocokkan'}</small></div>
         <button className="button primary" onClick={() => actions.reconcile(wallet, balance)}>Sesuaikan</button>
-      </div>
+      </div>}
       <div className="record-actions wallet-actions">
         <EditButton label="Ubah" onClick={() => actions.edit(wallet)}/>
         <DeleteButton label="Hapus dompet" onClick={() => actions.remove(wallet)}/>
@@ -181,7 +188,7 @@ function WalletDetail({ wallet, group, financial, date, actions }) {
   </div>;
 }
 
-export function WalletPage({ finance, financial, date, workspace }) {
+export function WalletPage({ finance, financial, date, workspace, record }) {
   const mobile = useMobile();
   const [selected, setSelected] = useState('');
   const wallets = orderedWallets(finance.wallets);
@@ -191,6 +198,7 @@ export function WalletPage({ finance, financial, date, workspace }) {
   const actions = {
     edit: wallet => openWalletEditor(workspace, wallet),
     remove: wallet => requestWalletRemoval(workspace, finance, financial, wallet, date),
+    pay: (wallet, amount) => record(undefined, {type:'transfer',toWalletId:wallet.id,amount}),
     reconcile: (wallet, balance) => openReconciliation(workspace, wallet, balance, date),
     order: (wallet, offset) => workspace.immediate(current => moveWalletOrder(current, wallet.id, offset), 'Urutan dompet diperbarui.'),
     unarchive: wallet => workspace.immediate(current => setWalletArchived(current, wallet.id, ''), 'Dompet diaktifkan.')
@@ -204,8 +212,8 @@ export function WalletPage({ finance, financial, date, workspace }) {
   const rows = entries => <ul className="finance-rows">{entries.map(wallet => <li key={wallet.id}>
     <button className="finance-row" aria-pressed={!mobile && detail?.id === wallet.id} onClick={() => choose(wallet)}>
       <WalletIcon wallet={wallet}/><span><strong>{wallet.name}</strong><small>
-        {wallet.archivedOn ? 'Arsip' : needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Saldo sesuai'}</small></span>
-      <strong className="finance-row-amount">{money(financial.wallets.get(wallet.id))}</strong><ChevronRight size={16} aria-hidden="true"/>
+        {wallet.archivedOn ? 'Arsip' : isCreditWallet(wallet) ? 'Tagihan' : needsReconciliation(wallet, date) ? 'Perlu dicek' : 'Saldo sesuai'}</small></span>
+      <strong className="finance-row-amount">{money(financial.wallets.get(wallet.id) * (isCreditWallet(wallet) ? -1 : 1))}</strong><ChevronRight size={16} aria-hidden="true"/>
     </button>
   </li>)}</ul>;
   return <>
@@ -236,14 +244,16 @@ const noteEmoji = [['☕','Kopi'], ['🍜','Makan'], ['🛒','Belanja'], ['🚗'
 
 function TransactionFields({ finance, profile, date, lastWalletId, original, draft }) {
   const wallets = orderedWallets(finance.wallets.filter(row => active(row) || row.id === original?.walletId || row.id === original?.toWalletId));
-  const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId)
-    || wallets.find(active);
-  const [amount, setAmount] = useState(original?.amount || 0);
+  const firstType = original?.type || draft?.type || 'expense';
+  const canSource = (wallet, kind) => kind === 'expense' || !isCreditWallet(wallet);
+  const preferred = wallets.find(wallet => active(wallet) && wallet.id === lastWalletId && canSource(wallet,firstType))
+    || wallets.find(wallet => active(wallet) && canSource(wallet,firstType));
+  const [amount, setAmount] = useState(original?.amount || draft?.amount || 0);
   const [amountVersion, resetAmount] = useState(0);
   const [search, setSearch] = useState('');
   const [addingCategory, setAddingCategory] = useState(false);
   const [direction, setDirection] = useState(original?.direction || 'increase');
-  const [toWallet, setToWallet] = useState(original?.toWalletId || '');
+  const [toWallet, setToWallet] = useState(original?.toWalletId || draft?.toWalletId || '');
   const [customDate, setCustomDate] = useState(false);
   const [note, setNote] = useState(original?.note || '');
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -270,7 +280,7 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
   const link = isDate(entryDate) && selected ? linkedDestination(finance, selected.id, entryDate) : undefined;
   const unchangedExpense = original?.type === 'expense' && original.date === entryDate && original.subcategoryId === selected?.id;
   const activeDestination = type === 'allocation' ? decodeDestination(destination)
-    : type === 'expense' && !unchangedExpense ? link : undefined;
+    : type === 'expense' && !unchangedExpense && !isCreditWallet(wallets.find(wallet => wallet.id === walletId)) ? link : undefined;
   const destinationOptions = [
     ...finance.goals.filter(item => active(item) || original?.destination?.type === 'goal' && item.id === original.destination.id)
       .map(item => [`goal:${item.id}`, `Tujuan · ${goalName(item, profile)}`]),
@@ -287,6 +297,9 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
   function chooseType(next) {
     if (next === type) return;
     setType(next);
+    if (!canSource(wallets.find(wallet => wallet.id === walletId),next)) {
+      setWallet(wallets.find(wallet => active(wallet) && canSource(wallet,next))?.id || '');
+    }
     setSubcategory('');
     setAddingCategory(false);
   }
@@ -334,13 +347,13 @@ function TransactionFields({ finance, profile, date, lastWalletId, original, dra
     </div>}
     {(type === 'transfer' ? [['Dompet asal', 'walletId', walletId, setWallet], ['Dompet tujuan', 'toWalletId', toWallet, setToWallet]]
       : [['Dompet', 'walletId', walletId, setWallet]]).map(([label, key, value, update], index) => <div className="transaction-section" key={key}>
-      {index === 1 && <button type="button" className="button quiet" disabled={!walletId || !toWallet} onClick={() => { setWallet(toWallet); setToWallet(walletId); }}>⇄ Tukar dompet</button>}
+      {index === 1 && <button type="button" className="button quiet" disabled={!walletId || !toWallet || isCreditWallet(wallets.find(wallet => wallet.id === toWallet))} onClick={() => { setWallet(toWallet); setToWallet(walletId); }}>⇄ Tukar dompet</button>}
       <strong>{label}</strong>
       <input type="hidden" name={key} value={value}/>
       <div className="transaction-wallet-rail" role="group" aria-label={label}>
-        {wallets.map(wallet => <button type="button" key={wallet.id} className="transaction-chip transaction-wallet-option" aria-pressed={value === wallet.id}
+        {wallets.filter(wallet => key === 'walletId' ? canSource(wallet,type) : wallet.id !== walletId).map(wallet => <button type="button" key={wallet.id} className="transaction-chip transaction-wallet-option" aria-pressed={value === wallet.id}
           onClick={() => update(wallet.id)}>
-          <WalletIcon wallet={wallet}/><span className="transaction-wallet-copy">{wallet.name}<small>{money(balances.get(wallet.id) || 0)}</small></span>
+          <WalletIcon wallet={wallet}/><span className="transaction-wallet-copy">{wallet.name}<small>{isCreditWallet(wallet) ? 'Tagihan · ' : ''}{money((balances.get(wallet.id) || 0) * (isCreditWallet(wallet) ? -1 : 1))}</small></span>
         </button>)}
       </div>
     </div>)}

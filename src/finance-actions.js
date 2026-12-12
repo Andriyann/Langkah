@@ -1,8 +1,8 @@
 import { loanCashIn } from './loan-model.js';
 import { dayCount } from './dates.js';
-import { budgetFor, categorizeTransaction, materializeBudget, periodFor, summarizeFinance } from './finance-model.js';
+import { budgetFor, categorizeTransaction, isCreditWallet, materializeBudget, periodFor, summarizeFinance } from './finance-model.js';
 
-export const walletLabels = { bank: 'Bank', ewallet: 'E-Wallet', cash: 'Tunai', other: 'Lainnya' };
+export const walletLabels = { bank: 'Bank', ewallet: 'E-Wallet', cash: 'Tunai', other: 'Lainnya', credit: 'Kartu kredit', paylater: 'PayLater' };
 export const transactionLabels = { income: 'Pemasukan', expense: 'Pengeluaran', transfer: 'Transfer',
   adjustment: 'Penyesuaian saldo', allocation: 'Alokasi', loan: 'Utang-piutang' };
 
@@ -23,6 +23,11 @@ export function saveWallet(finance, draft, original, id) {
   if (current && JSON.stringify(current) !== JSON.stringify(original)) {
     throw new Error('Dompet berubah sejak formulir dibuka. Buka kembali untuk melanjutkan.');
   }
+  if (current && isCreditWallet(current) !== isCreditWallet(draft)
+      && (current.openingBalance || walletReferences(finance,current.id).length)) {
+    throw new Error('Jenis kredit hanya bisa diubah sebelum ada saldo awal atau transaksi.');
+  }
+  if (isCreditWallet(draft) && draft.openingBalance > 0) throw new Error('Masukkan tagihan awal untuk dompet kredit.');
   const name = draft.name.trim();
   if (!name) throw new Error('Masukkan nama dompet.');
   const nextOrder = finance.wallets.reduce((max, item) => Math.max(max, item.sortOrder), -1) + 1;
@@ -61,6 +66,7 @@ export function deleteWallet(finance, id) {
 export function moveWalletHistory(finance, sourceId, targetId) {
   const source = walletById(finance, sourceId), target = walletById(finance, targetId);
   if (sourceId === targetId || target.archivedOn) throw new Error('Pilih dompet tujuan aktif yang berbeda.');
+  if (isCreditWallet(source) || isCreditWallet(target)) throw new Error('Riwayat kredit tetap terhubung ke dompet asal. Arsipkan jika diperlukan.');
   const collision = walletReferences(finance, sourceId).some(tx =>
     tx.type === 'transfer' && (tx.walletId === targetId || tx.toWalletId === targetId));
   if (collision) throw new Error('Ada transfer antara kedua dompet. Pilih dompet lain atau arsipkan dompet.');
@@ -80,6 +86,7 @@ export function moveWalletHistory(finance, sourceId, targetId) {
 
 export function reconcileWallet(finance, id, date, actual, expected, metadata) {
   const wallet = walletById(finance, id);
+  if (isCreditWallet(wallet)) throw new Error('Catat belanja atau bayar tagihan lewat transfer.');
   if (wallet.archivedOn) throw new Error('Aktifkan dompet sebelum mencocokkan saldo.');
   const current = summarizeFinance(finance, date).wallets.get(id);
   if (current !== expected) throw new Error('Saldo tercatat berubah. Buka kembali formulir untuk memeriksa selisih.');
@@ -111,6 +118,8 @@ export function saveTransaction(finance, draft, original, metadata) {
     throw new Error('Transaksi berubah sejak formulir dibuka. Buka kembali untuk melanjutkan.');
   }
   ensureWalletAvailable(finance, draft.walletId, previous?.walletId);
+  const creditSource = isCreditWallet(walletById(finance,draft.walletId));
+  if (creditSource && draft.type !== 'expense') throw new Error('Dompet kredit hanya bisa dipakai untuk pengeluaran. Bayar tagihan melalui transfer dari dompet biasa.');
   let entry = {
     id: previous?.id || metadata.id, createdAt: previous?.createdAt || metadata.createdAt,
     type: draft.type, amount: draft.amount, date: draft.date,
@@ -136,7 +145,7 @@ export function saveTransaction(finance, draft, original, metadata) {
     if (!found || (found.archivedOn && !sameTarget)) throw new Error('Pilih tujuan atau aset yang masih aktif.');
     entry.destination = { type: target.type, id: target.id };
   }
-  if (entry.type === 'expense' && !(previous?.type === 'expense'
+  if (entry.type === 'expense' && !creditSource && !(previous?.type === 'expense'
     && previous.date === entry.date && previous.subcategoryId === entry.subcategoryId)) {
     entry = categorizeTransaction(finance, entry);
   }
